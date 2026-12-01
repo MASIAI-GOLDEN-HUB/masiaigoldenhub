@@ -32,17 +32,22 @@ const TRADE_TYPES: TradeType[] = ['Even/Odd', 'Over/Under', 'Matches/Differs', '
 const resolveAppId = (): string => {
     try {
         const win = window as unknown as Record<string, unknown>;
-        const fromWin = win.__DERIV_APP_ID__ || win.app_id;
-        if (typeof fromWin === 'string' && /^\d+$/.test(fromWin)) return fromWin;
+        const candidates = [
+            win.__DERIV_APP_ID__,
+            win.app_id,
+            new URLSearchParams(window.location.search).get('app_id'),
+            localStorage.getItem('config.app_id'),
+            localStorage.getItem('app_id'),
+            localStorage.getItem('deriv_app_id'),
+        ];
 
-        const params = new URLSearchParams(window.location.search);
-        const fromUrl = params.get('app_id');
-        if (fromUrl && /^\d+$/.test(fromUrl)) return fromUrl;
-
-        const storedAppId = localStorage.getItem('app_id') || localStorage.getItem('deriv_app_id');
-        if (storedAppId && /^\d+$/.test(storedAppId)) return storedAppId;
+        for (const candidate of candidates) {
+            if (typeof candidate === 'string' && /^\d+$/.test(candidate.trim())) {
+                return candidate.trim();
+            }
+        }
     } catch {
-        // Fallback to Deriv public demo app_id
+        // Fallback below
     }
     return '1089';
 };
@@ -113,76 +118,109 @@ const BulkTrader: React.FC = () => {
         document.body.style.overflowY = 'auto';
     }, []);
 
-    // Live Deriv WebSocket tick history + real-time tick stream
+    // Live Deriv WebSocket tick history + real-time tick stream with auto-reconnect
     useEffect(() => {
+        let isDisposed = false;
+        let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+        let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
         const appId = resolveAppId();
         const count = Math.max(50, Math.min(5000, Number(tickCountHistory) || 1000));
-        setFeedStatus(`Connecting (${selectedMarket.label})...`);
 
-        const ws = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${appId}`);
-        wsRef.current = ws;
+        const connectStream = () => {
+            if (isDisposed) return;
 
-        ws.onopen = () => {
-            setFeedStatus(`Live stream active • ${selectedMarket.label}`);
-            ws.send(
-                JSON.stringify({
-                    ticks_history: symbol,
-                    adjust_start_time: 1,
-                    count,
-                    end: 'latest',
-                    style: 'ticks',
-                    subscribe: 1,
-                })
-            );
-        };
+            setFeedStatus(`Connecting (app_id ${appId})...`);
+            const ws = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${appId}`);
+            wsRef.current = ws;
 
-        ws.onmessage = event => {
-            try {
-                const data = JSON.parse(event.data);
-                if (data.error) {
-                    setFeedStatus(`Feed error: ${data.error.message || 'Unable to stream ticks'}`);
+            ws.onopen = () => {
+                if (isDisposed) {
+                    ws.close();
                     return;
                 }
-                if (data.msg_type === 'history' && data.history?.prices && data.history?.times) {
-                    const samples: TickSample[] = data.history.prices.map((p: number, idx: number) => ({
-                        quote: Number(p),
-                        lastDigit: extractLastDigit(Number(p), selectedMarket.decimals),
-                        epoch: Number(data.history.times[idx] || Date.now() / 1000),
-                    }));
-                    setTickHistory(samples.slice(-count));
-                    if (samples.length > 0) {
-                        setCurrentTick(samples[samples.length - 1].quote);
+                setFeedStatus(`Subscribing to ${selectedMarket.label}...`);
+                ws.send(
+                    JSON.stringify({
+                        ticks_history: symbol,
+                        adjust_start_time: 1,
+                        count,
+                        end: 'latest',
+                        style: 'ticks',
+                        subscribe: 1,
+                    })
+                );
+
+                heartbeatTimer = setInterval(() => {
+                    if (ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ ping: 1 }));
                     }
-                    setFeedStatus(`Live ticks (${Math.min(samples.length, count)} loaded) • ${selectedMarket.label}`);
-                } else if (data.msg_type === 'tick' && data.tick) {
-                    const quote = Number(data.tick.quote);
-                    if (!Number.isNaN(quote)) {
-                        const sample: TickSample = {
-                            quote,
-                            lastDigit: extractLastDigit(quote, selectedMarket.decimals),
-                            epoch: Number(data.tick.epoch || Date.now() / 1000),
-                        };
-                        setCurrentTick(quote);
-                        setTickHistory(prev => [...prev.slice(-(count - 1)), sample]);
-                        setFeedStatus(`Live • ${selectedMarket.label}`);
+                }, 25000);
+            };
+
+            ws.onmessage = event => {
+                if (isDisposed) return;
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.error) {
+                        setFeedStatus(`Deriv error: ${data.error.message || data.error.code || 'Stream rejected'}`);
+                        return;
                     }
+                    if (data.msg_type === 'history' && data.history?.prices && data.history?.times) {
+                        const samples: TickSample[] = data.history.prices.map((p: number, idx: number) => ({
+                            quote: Number(p),
+                            lastDigit: extractLastDigit(Number(p), selectedMarket.decimals),
+                            epoch: Number(data.history.times[idx] || Date.now() / 1000),
+                        }));
+                        setTickHistory(samples.slice(-count));
+                        if (samples.length > 0) {
+                            setCurrentTick(samples[samples.length - 1].quote);
+                        }
+                        setFeedStatus(`Live (${Math.min(samples.length, count)} ticks) • ${selectedMarket.label}`);
+                    } else if (data.msg_type === 'tick' && data.tick) {
+                        const quote = Number(data.tick.quote);
+                        if (!Number.isNaN(quote)) {
+                            const sample: TickSample = {
+                                quote,
+                                lastDigit: extractLastDigit(quote, selectedMarket.decimals),
+                                epoch: Number(data.tick.epoch || Date.now() / 1000),
+                            };
+                            setCurrentTick(quote);
+                            setTickHistory(prev => [...prev.slice(-(count - 1)), sample]);
+                            setFeedStatus(`Live • ${selectedMarket.label}`);
+                        }
+                    }
+                } catch {
+                    // Ignore malformed frames
                 }
-            } catch {
-                // Ignore non-JSON or malformed frames
-            }
+            };
+
+            ws.onerror = () => {
+                if (!isDisposed) {
+                    setFeedStatus(`Connection error (app_id ${appId}) — retrying...`);
+                }
+            };
+
+            ws.onclose = ev => {
+                if (heartbeatTimer) {
+                    clearInterval(heartbeatTimer);
+                    heartbeatTimer = null;
+                }
+                if (!isDisposed) {
+                    const reason = ev.reason ? ` (${ev.reason})` : ` [code ${ev.code}]`;
+                    setFeedStatus(`Tick stream disconnected${reason} — reconnecting...`);
+                    reconnectTimer = setTimeout(connectStream, 2000);
+                }
+            };
         };
 
-        ws.onerror = () => {
-            setFeedStatus('WebSocket connection error. Retrying when switching market or refreshing.');
-        };
-
-        ws.onclose = () => {
-            setFeedStatus('Tick stream disconnected');
-        };
+        connectStream();
 
         return () => {
-            if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-                ws.close();
+            isDisposed = true;
+            if (reconnectTimer) clearTimeout(reconnectTimer);
+            if (heartbeatTimer) clearInterval(heartbeatTimer);
+            if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) {
+                wsRef.current.close();
             }
         };
     }, [symbol, tickCountHistory, selectedMarket.decimals, selectedMarket.label]);
