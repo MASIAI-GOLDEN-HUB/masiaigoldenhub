@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=1089';
 
@@ -20,10 +20,9 @@ const NAV_ITEMS = [
 type NavTab = (typeof NAV_ITEMS)[number];
 
 const extractLastDigit = (quote: number | string) => {
-    const num = Number(quote);
-    if (!Number.isFinite(num)) return 0;
-    const parts = num.toFixed(2).split('.');
-    const lastChar = parts[1]?.slice(-1) ?? parts[0].slice(-1);
+    const clean = String(quote).trim();
+    if (!clean) return 0;
+    const lastChar = clean.slice(-1);
     const digit = Number(lastChar);
     return Number.isNaN(digit) ? 0 : digit;
 };
@@ -34,7 +33,8 @@ const LiveDigitAnalyzer = () => {
     const [windowSize, setWindowSize] = useState(1000);
     const [windowInput, setWindowInput] = useState('1000');
     const [digits, setDigits] = useState<number[]>([]);
-    const [lastQuote, setLastQuote] = useState<string>('—');
+    const [lastQuote, setLastQuote] = useState<string>('Loading...');
+    const [wsStatus, setWsStatus] = useState<'Connecting' | 'Live' | 'Reconnecting'>('Connecting');
     const [subTab, setSubTab] = useState<
         'Digits' | 'Signals' | 'Analysis Tool' | 'SL Tools' | 'All Analysis' | 'Tick Analyser'
     >('Analysis Tool');
@@ -44,16 +44,24 @@ const LiveDigitAnalyzer = () => {
     const [multiplier, setMultiplier] = useState('2');
     const [maxSteps, setMaxSteps] = useState('5');
 
+    const wsRef = useRef<WebSocket | null>(null);
+
     useEffect(() => {
         setDigits([]);
+        setLastQuote('Loading...');
+        setWsStatus('Connecting');
+
         const ws = new WebSocket(WS_URL);
+        wsRef.current = ws;
 
         ws.onopen = () => {
+            setWsStatus('Live');
+            const count = Math.min(Math.max(windowSize, 50), 5000);
             ws.send(
                 JSON.stringify({
                     ticks_history: symbol,
                     adjust_start_time: 1,
-                    count: Math.min(Math.max(windowSize, 50), 5000),
+                    count,
                     end: 'latest',
                     style: 'ticks',
                     subscribe: 1,
@@ -62,26 +70,41 @@ const LiveDigitAnalyzer = () => {
         };
 
         ws.onmessage = event => {
-            const data = JSON.parse(event.data);
+            try {
+                const data = JSON.parse(event.data);
 
-            if (Array.isArray(data?.history?.prices)) {
-                const prices: number[] = data.history.prices;
-                const mapped = prices.map(p => extractLastDigit(p));
-                setDigits(mapped.slice(-windowSize));
-                if (prices.length > 0) {
-                    setLastQuote(Number(prices[prices.length - 1]).toFixed(2));
+                if (Array.isArray(data?.history?.prices)) {
+                    const prices: (number | string)[] = data.history.prices;
+                    const mapped = prices.map(p => extractLastDigit(p));
+                    setDigits(mapped.slice(-windowSize));
+                    if (prices.length > 0) {
+                        setLastQuote(String(prices[prices.length - 1]));
+                    }
                 }
-            }
 
-            if (data?.tick?.quote !== undefined) {
-                const q = Number(data.tick.quote);
-                const d = extractLastDigit(q);
-                setLastQuote(q.toFixed(2));
-                setDigits(prev => [...prev, d].slice(-windowSize));
+                if (data?.tick?.quote !== undefined) {
+                    const rawQuote = String(data.tick.quote);
+                    const d = extractLastDigit(rawQuote);
+                    setLastQuote(rawQuote);
+                    setWsStatus('Live');
+                    setDigits(prev => [...prev, d].slice(-windowSize));
+                }
+            } catch {
+                // Ignore malformed socket frames
             }
         };
 
-        return () => ws.close();
+        ws.onerror = () => {
+            setWsStatus('Reconnecting');
+        };
+
+        ws.onclose = () => {
+            setWsStatus('Reconnecting');
+        };
+
+        return () => {
+            ws.close();
+        };
     }, [symbol, windowSize]);
 
     const applyWindowSize = (raw: string) => {
@@ -178,6 +201,7 @@ const LiveDigitAnalyzer = () => {
             >
                 <span>WELCOME TO MASIAI GOLDEN HUB — YOUR HUB FOR TRADING KNOWLEDGE, DERIV INDICES, AND MORE</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ color: '#bbf7d0' }}>● {wsStatus}</span>
                     <label htmlFor="mgh-symbol" style={{ color: '#fde047' }}>
                         Index:
                     </label>
