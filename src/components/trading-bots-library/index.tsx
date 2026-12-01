@@ -30,6 +30,18 @@ export const DEFAULT_BOTS: TradingBotItem[] = [
         fileName: 'MASIAI_FLEXI_OVER_UNDER_BOT.xml',
         buttonLabel: 'LOAD FREE BOT',
     },
+    {
+        id: 'masiai-apex',
+        name: 'MASIAI_APEX',
+        category: 'SpeedBots',
+        badge: 'FREE',
+        rating: '★★★★★',
+        description:
+            '1-tick Digits Over bot for Volatility 100 (1s) with 0.5 initial stake, 1.76 multiplier, TP 1, and SL 100. Always test on Demo first.',
+        xmlPath: '/MASIAI_APEX.xml',
+        fileName: 'MASIAI_APEX.xml',
+        buttonLabel: 'LOAD SPEED BOT',
+    },
 ];
 
 const CATEGORIES: BotCategory[] = ['Free Bots', 'Scalper Bots', 'SpeedBots', 'Calculator', 'Strategies'];
