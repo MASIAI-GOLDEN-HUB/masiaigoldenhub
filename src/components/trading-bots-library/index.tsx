@@ -11,9 +11,13 @@ export interface TradingBotItem {
     description: string;
     xmlPath: string;
     fileName: string;
+    buttonLabel?: string;
 }
 
-const DEFAULT_BOTS: TradingBotItem[] = [
+/**
+ * Add new bots here after placing their `.xml` files inside `public/`.
+ */
+export const DEFAULT_BOTS: TradingBotItem[] = [
     {
         id: 'masiai-flexi-over-under',
         name: 'Masiai Flexi Over/Under Bot',
@@ -24,6 +28,7 @@ const DEFAULT_BOTS: TradingBotItem[] = [
             'Flexible Over/Under digit strategy for synthetic indices. Always test on a Demo account first and use strict stake and stop-loss limits.',
         xmlPath: '/MASIAI_FLEXI_OVER_UNDER_BOT.xml',
         fileName: 'MASIAI_FLEXI_OVER_UNDER_BOT.xml',
+        buttonLabel: 'LOAD FREE BOT',
     },
 ];
 
@@ -33,12 +38,62 @@ interface TradingBotsLibraryProps {
     bots?: TradingBotItem[];
     onLoadXml?: (xmlText: string, bot: TradingBotItem) => void;
     onOpenBotBuilder?: () => void;
+    handleTabChange?: (tabIndex: number) => void;
 }
+
+const injectXmlIntoWorkspace = (xmlText: string): boolean => {
+    const win = window as unknown as Record<string, unknown>;
+    const Blockly = (win.Blockly || (win.DBot as Record<string, unknown> | undefined)?.Blockly) as
+        | {
+              derivWorkspace?: {
+                  clear?: () => void;
+                  scrollCenter?: () => void;
+              };
+              getMainWorkspace?: () => {
+                  clear?: () => void;
+                  scrollCenter?: () => void;
+              };
+              Xml?: {
+                  textToDom?: (text: string) => Element;
+                  domToWorkspace?: (dom: Element, workspace: unknown) => void;
+                  clearWorkspaceAndLoadFromXml?: (dom: Element, workspace: unknown) => void;
+              };
+          }
+        | undefined;
+
+    const workspace = Blockly?.derivWorkspace || Blockly?.getMainWorkspace?.();
+    if (!Blockly?.Xml || !workspace) {
+        return false;
+    }
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xmlText, 'text/xml');
+    const xmlRoot = doc.documentElement;
+    if (!xmlRoot || xmlRoot.nodeName === 'parsererror') {
+        throw new Error('Invalid XML strategy file');
+    }
+
+    const blocklyDom =
+        Blockly.Xml.textToDom?.(xmlText) || (xmlRoot as unknown as Element);
+
+    if (typeof Blockly.Xml.clearWorkspaceAndLoadFromXml === 'function') {
+        Blockly.Xml.clearWorkspaceAndLoadFromXml(blocklyDom, workspace);
+    } else if (typeof Blockly.Xml.domToWorkspace === 'function') {
+        workspace.clear?.();
+        Blockly.Xml.domToWorkspace(blocklyDom, workspace);
+    } else {
+        return false;
+    }
+
+    workspace.scrollCenter?.();
+    return true;
+};
 
 const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
     bots = DEFAULT_BOTS,
     onLoadXml,
     onOpenBotBuilder,
+    handleTabChange,
 }) => {
     const [activeCategory, setActiveCategory] = useState<BotCategory>('Free Bots');
     const [searchQuery, setSearchQuery] = useState('');
@@ -58,6 +113,15 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
         });
     }, [bots, activeCategory, searchQuery]);
 
+    const switchToBotBuilder = () => {
+        if (onOpenBotBuilder) {
+            onOpenBotBuilder();
+        } else if (handleTabChange) {
+            // 0 = Dashboard, 1 = Bot Builder
+            handleTabChange(1);
+        }
+    };
+
     const handleLoadBot = async (bot: TradingBotItem) => {
         setLoadingId(bot.id);
         setStatusMessage('');
@@ -74,22 +138,19 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
                 onLoadXml(xmlText, bot);
             }
 
-            const blob = new Blob([xmlText], { type: 'application/xml' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = bot.fileName;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+            switchToBotBuilder();
 
-            if (onOpenBotBuilder) {
-                onOpenBotBuilder();
+            // Give the Bot Builder tab a moment to mount Blockly if it was just switched
+            let loadedIntoWorkspace = injectXmlIntoWorkspace(xmlText);
+            if (!loadedIntoWorkspace) {
+                await new Promise(resolve => setTimeout(resolve, 350));
+                loadedIntoWorkspace = injectXmlIntoWorkspace(xmlText);
             }
 
             setStatusMessage(
-                `Loaded ${bot.name} (${bot.fileName}). Open Bot Builder and use the load/import icon if it does not auto-populate.`
+                loadedIntoWorkspace
+                    ? `Loaded "${bot.name}" directly into Bot Builder.`
+                    : `Fetched "${bot.name}" and switched to Bot Builder. If the canvas was still initializing, use the Import icon or click load again.`
             );
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Failed to load bot XML';
@@ -186,7 +247,8 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
                     }}
                 >
                     No items found in <strong>{activeCategory}</strong>
-                    {searchQuery ? ` matching "${searchQuery}"` : ' yet'}. Upload `.xml` files to `public/` and register them in `DEFAULT_BOTS`.
+                    {searchQuery ? ` matching "${searchQuery}"` : ' yet'}. Upload `.xml` files to `public/` and register
+                    them in `DEFAULT_BOTS`.
                 </div>
             ) : (
                 <div
@@ -261,7 +323,7 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
                                         cursor: isLoading ? 'wait' : 'pointer',
                                     }}
                                 >
-                                    {isLoading ? 'LOADING BOT...' : 'LOAD FREE BOT'}
+                                    {isLoading ? 'LOADING BOT...' : bot.buttonLabel || 'LOAD FREE BOT'}
                                 </button>
                             </div>
                         );
