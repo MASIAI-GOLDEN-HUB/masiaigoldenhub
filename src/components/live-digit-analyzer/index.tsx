@@ -19,22 +19,23 @@ const NAV_ITEMS = [
 
 type NavTab = (typeof NAV_ITEMS)[number];
 
-const extractLastDigit = (quote: number | string) => {
-    const clean = String(quote).trim();
-    if (!clean) return 0;
-    const lastChar = clean.slice(-1);
-    const digit = Number(lastChar);
+const extractLastDigit = (quote: unknown): number => {
+    const str = String(quote ?? '').trim();
+    if (!str) return 0;
+    const match = str.match(/(\d)(?!.*\d)/);
+    const digit = match ? Number(match[1]) : 0;
     return Number.isNaN(digit) ? 0 : digit;
 };
 
 const LiveDigitAnalyzer = () => {
     const [activeNav, setActiveNav] = useState<NavTab>('Analysis Tool');
     const [symbol, setSymbol] = useState('R_100');
-    const [windowSize, setWindowSize] = useState(1000);
-    const [windowInput, setWindowInput] = useState('1000');
+    const [windowSize, setWindowSize] = useState(100);
+    const [windowInput, setWindowInput] = useState('100');
     const [digits, setDigits] = useState<number[]>([]);
-    const [lastQuote, setLastQuote] = useState<string>('Loading...');
+    const [lastQuote, setLastQuote] = useState<string>('Connecting...');
     const [wsStatus, setWsStatus] = useState<'Connecting' | 'Live' | 'Reconnecting'>('Connecting');
+    const [socketNote, setSocketNote] = useState<string>('Requesting ticks_history...');
     const [subTab, setSubTab] = useState<
         'Digits' | 'Signals' | 'Analysis Tool' | 'SL Tools' | 'All Analysis' | 'Tick Analyser'
     >('Analysis Tool');
@@ -47,63 +48,109 @@ const LiveDigitAnalyzer = () => {
     const wsRef = useRef<WebSocket | null>(null);
 
     useEffect(() => {
-        setDigits([]);
-        setLastQuote('Loading...');
-        setWsStatus('Connecting');
-
-        const ws = new WebSocket(WS_URL);
-        wsRef.current = ws;
-
-        ws.onopen = () => {
-            setWsStatus('Live');
-            const count = Math.min(Math.max(windowSize, 50), 5000);
-            ws.send(
-                JSON.stringify({
-                    ticks_history: symbol,
-                    adjust_start_time: 1,
-                    count,
-                    end: 'latest',
-                    style: 'ticks',
-                    subscribe: 1,
-                })
-            );
-        };
-
-        ws.onmessage = event => {
-            try {
-                const data = JSON.parse(event.data);
-
-                if (Array.isArray(data?.history?.prices)) {
-                    const prices: (number | string)[] = data.history.prices;
-                    const mapped = prices.map(p => extractLastDigit(p));
-                    setDigits(mapped.slice(-windowSize));
-                    if (prices.length > 0) {
-                        setLastQuote(String(prices[prices.length - 1]));
-                    }
-                }
-
-                if (data?.tick?.quote !== undefined) {
-                    const rawQuote = String(data.tick.quote);
-                    const d = extractLastDigit(rawQuote);
-                    setLastQuote(rawQuote);
-                    setWsStatus('Live');
-                    setDigits(prev => [...prev, d].slice(-windowSize));
-                }
-            } catch {
-                // Ignore malformed socket frames
+        const styleEl = document.createElement('style');
+        styleEl.setAttribute('data-mgh-single-page', 'true');
+        styleEl.textContent = `
+            .dashboard__wrapper,
+            .bot-builder__wrapper,
+            .db-main__container > :not([data-mgh-root="true"]) {
+                display: none !important;
             }
+        `;
+        document.head.appendChild(styleEl);
+        return () => {
+            styleEl.remove();
+        };
+    }, []);
+
+    useEffect(() => {
+        let isUnmounted = false;
+        let reconnectTimer: number | undefined;
+
+        setDigits([]);
+        setLastQuote('Connecting...');
+        setWsStatus('Connecting');
+        setSocketNote(`Opening WebSocket for ${symbol}...`);
+
+        const connect = () => {
+            if (isUnmounted) return;
+            const ws = new WebSocket(WS_URL);
+            wsRef.current = ws;
+
+            ws.onopen = () => {
+                if (isUnmounted) return;
+                setWsStatus('Live');
+                setSocketNote(`Connected. Subscribing to ${symbol} (${windowSize} ticks)...`);
+                const count = Math.min(Math.max(windowSize, 50), 5000);
+                ws.send(
+                    JSON.stringify({
+                        ticks_history: symbol,
+                        adjust_start_time: 1,
+                        count,
+                        end: 'latest',
+                        style: 'ticks',
+                        subscribe: 1,
+                    })
+                );
+            };
+
+            ws.onmessage = event => {
+                if (isUnmounted) return;
+                try {
+                    const data = JSON.parse(event.data);
+
+                    if (data?.error?.message) {
+                        setSocketNote(`Deriv API error: ${data.error.message}`);
+                        return;
+                    }
+
+                    if (Array.isArray(data?.history?.prices) && data.history.prices.length > 0) {
+                        const prices: unknown[] = data.history.prices;
+                        const mapped = prices.map(p => extractLastDigit(p));
+                        const sliced = mapped.slice(-windowSize);
+                        setDigits(sliced);
+                        setLastQuote(String(prices[prices.length - 1]));
+                        setWsStatus('Live');
+                        setSocketNote(`Loaded ${sliced.length} historical ticks + live stream`);
+                    }
+
+                    if (data?.tick?.quote !== undefined) {
+                        const rawQuote = String(data.tick.quote);
+                        const d = extractLastDigit(rawQuote);
+                        setLastQuote(rawQuote);
+                        setWsStatus('Live');
+                        setDigits(prev => {
+                            const next = [...prev, d].slice(-windowSize);
+                            setSocketNote(`Streaming live ticks (${next.length}/${windowSize}) • Last digit: ${d}`);
+                            return next;
+                        });
+                    }
+                } catch {
+                    setSocketNote('Received non-JSON frame');
+                }
+            };
+
+            ws.onerror = () => {
+                if (!isUnmounted) {
+                    setWsStatus('Reconnecting');
+                    setSocketNote('WebSocket error — check connection or ad-blocker/extension');
+                }
+            };
+
+            ws.onclose = evt => {
+                if (isUnmounted) return;
+                setWsStatus('Reconnecting');
+                setSocketNote(`Socket closed (code ${evt.code}). Reconnecting...`);
+                reconnectTimer = window.setTimeout(connect, 2000);
+            };
         };
 
-        ws.onerror = () => {
-            setWsStatus('Reconnecting');
-        };
-
-        ws.onclose = () => {
-            setWsStatus('Reconnecting');
-        };
+        connect();
 
         return () => {
-            ws.close();
+            isUnmounted = true;
+            if (reconnectTimer) window.clearTimeout(reconnectTimer);
+            wsRef.current?.close();
         };
     }, [symbol, windowSize]);
 
@@ -177,6 +224,7 @@ const LiveDigitAnalyzer = () => {
 
     return (
         <div
+            data-mgh-root="true"
             style={{
                 background: '#f8fafc',
                 color: '#0f172a',
@@ -201,7 +249,7 @@ const LiveDigitAnalyzer = () => {
             >
                 <span>WELCOME TO MASIAI GOLDEN HUB — YOUR HUB FOR TRADING KNOWLEDGE, DERIV INDICES, AND MORE</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ color: '#bbf7d0' }}>● {wsStatus}</span>
+                    <span style={{ color: wsStatus === 'Live' ? '#bbf7d0' : '#fde047' }}>● {wsStatus}</span>
                     <label htmlFor="mgh-symbol" style={{ color: '#fde047' }}>
                         Index:
                     </label>
@@ -348,7 +396,7 @@ const LiveDigitAnalyzer = () => {
                                 display: 'flex',
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
-                                marginBottom: 10,
+                                marginBottom: 6,
                                 flexWrap: 'wrap',
                                 gap: 8,
                             }}
@@ -375,6 +423,8 @@ const LiveDigitAnalyzer = () => {
                                 <span style={{ color: '#64748b' }}>(50–5000)</span>
                             </div>
                         </div>
+
+                        <div style={{ fontSize: 11, color: '#64748b', marginBottom: 10 }}>{socketNote}</div>
 
                         <div
                             style={{
