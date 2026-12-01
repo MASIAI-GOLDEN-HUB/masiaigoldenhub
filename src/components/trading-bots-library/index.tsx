@@ -42,6 +42,54 @@ export const DEFAULT_BOTS: TradingBotItem[] = [
         fileName: 'MASIAI_APEX.xml',
         buttonLabel: 'LOAD FREE BOT',
     },
+    {
+        id: 'alpha-version-2026-edition',
+        name: 'Alpha Version 2026 Edition',
+        category: 'Free Bots',
+        badge: 'FREE',
+        rating: '★★★★★',
+        description:
+            'Alpha Version 2026 Edition - Premium trading bot with cutting-edge 2026 algorithms. Features advanced market analysis and automated execution for maximum profitability.',
+        xmlPath: '/Alpha Version 2026 Edition.xml',
+        fileName: 'Alpha Version 2026 Edition.xml',
+        buttonLabel: 'LOAD FREE BOT',
+    },
+    {
+        id: 'updated-version-of-candle-mine',
+        name: 'Updated Version Of Candle Mine',
+        category: 'Free Bots',
+        badge: 'FREE',
+        rating: '★★★★★',
+        description:
+            'Updated Version Of Candle Mine - Advanced automated trading system designed for consistent profits with intelligent risk management.',
+        xmlPath: '/Updated Version Of Candle Mine.xml',
+        fileName: 'Updated Version Of Candle Mine.xml',
+        buttonLabel: 'LOAD FREE BOT',
+    },
+    {
+        id: 'entry-point-bot-v1',
+        name: 'Entry Point Bot V1',
+        category: 'Free Bots',
+        badge: 'FREE',
+        rating: '★★★★★',
+        description:
+            'Entry Point Bot V1 - Smart entry detection system. Identifies optimal trading opportunities with precision timing and risk management.',
+        xmlPath: '/Dp Entry point Bot V1.xml',
+        fileName: 'Dp Entry point Bot V1.xml',
+        buttonLabel: 'LOAD FREE BOT',
+    },
+    {
+        id: 'updated-expert-wager-version-3',
+        name: 'Updated Expert Wager Version 3',
+        category: 'Free Bots',
+        badge: 'FREE',
+        rating: '★★★★★',
+        description:
+            'This bot trades rise/fall markets, even/odd, matches/differ, and over/under.',
+        xmlPath: '/Updated Expert Wager Version 3.xml',
+        fileName: 'Updated Expert Wager Version 3.xml',
+        buttonLabel: 'LOAD FREE BOT',
+    },
 ];
 
 const CATEGORIES: BotCategory[] = ['Free Bots', 'Scalper Bots', 'SpeedBots', 'Calculator', 'Strategies'];
