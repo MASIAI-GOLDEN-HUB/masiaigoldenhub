@@ -33,14 +33,14 @@ export const DEFAULT_BOTS: TradingBotItem[] = [
     {
         id: 'masiai-apex',
         name: 'MASIAI_APEX',
-        category: 'SpeedBots',
+        category: 'Free Bots',
         badge: 'FREE',
         rating: '★★★★★',
         description:
-            '1-tick Digits Over bot for Volatility 100 (1s) with 0.5 initial stake, 1.76 multiplier, TP 1, and SL 100. Always test on Demo first.',
+            'Masiai 2026 2026 Edition - Premium trading bot with cutting-edge 2026 algorithms. Features advanced market analysis and automated execution for maximum profitability.',
         xmlPath: '/MASIAI_APEX.xml',
         fileName: 'MASIAI_APEX.xml',
-        buttonLabel: 'LOAD SPEED BOT',
+        buttonLabel: 'LOAD FREE BOT',
     },
 ];
 
@@ -100,6 +100,28 @@ const injectXmlIntoWorkspace = (xmlText: string): boolean => {
     workspace.scrollCenter?.();
     return true;
 };
+
+const BotTitleIcon: React.FC = () => (
+    <svg
+        width='20'
+        height='20'
+        viewBox='0 0 24 24'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='2'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+        aria-hidden='true'
+        style={{ flexShrink: 0, color: '#0f172a' }}
+    >
+        <path d='M12 8V4H8' />
+        <rect width='16' height='12' x='4' y='8' rx='2' />
+        <path d='M2 14h2' />
+        <path d='M20 14h2' />
+        <path d='M15 13v2' />
+        <path d='M9 13v2' />
+    </svg>
+);
 
 const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
     bots = DEFAULT_BOTS,
@@ -266,8 +288,8 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
                 <div
                     style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-                        gap: '18px',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+                        gap: '20px',
                     }}
                 >
                     {filteredBots.map(bot => {
@@ -276,46 +298,56 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
                             <div
                                 key={bot.id}
                                 style={{
-                                    border: '1px solid #e2e8f0',
+                                    position: 'relative',
+                                    border: '1.5px solid #cbd5e1',
                                     borderRadius: '14px',
-                                    padding: '18px',
+                                    padding: '22px 20px 20px',
                                     backgroundColor: '#ffffff',
-                                    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+                                    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
                                     display: 'flex',
                                     flexDirection: 'column',
                                     justifyContent: 'space-between',
-                                    gap: '14px',
+                                    gap: '16px',
                                 }}
                             >
-                                <div>
+                                <span
+                                    style={{
+                                        position: 'absolute',
+                                        top: '10px',
+                                        right: '12px',
+                                        fontSize: '10px',
+                                        fontWeight: 800,
+                                        letterSpacing: '0.04em',
+                                        padding: '3px 9px',
+                                        borderRadius: '6px',
+                                        backgroundColor: '#dcfce7',
+                                        color: '#166534',
+                                    }}
+                                >
+                                    {bot.badge}
+                                </span>
+
+                                <div style={{ textAlign: 'center', paddingTop: '8px' }}>
                                     <div
                                         style={{
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
+                                            display: 'inline-flex',
                                             alignItems: 'center',
-                                            marginBottom: '10px',
+                                            justifyContent: 'center',
+                                            gap: '8px',
+                                            marginBottom: '6px',
                                         }}
                                     >
-                                        <span
-                                            style={{
-                                                fontSize: '11px',
-                                                fontWeight: 700,
-                                                padding: '3px 9px',
-                                                borderRadius: '999px',
-                                                backgroundColor: '#dcfce7',
-                                                color: '#166534',
-                                            }}
-                                        >
-                                            {bot.badge}
-                                        </span>
-                                        <span style={{ color: '#f59e0b', fontSize: '14px' }}>{bot.rating}</span>
+                                        <BotTitleIcon />
+                                        <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a' }}>
+                                            {bot.name}
+                                        </h3>
                                     </div>
 
-                                    <h3 style={{ margin: '0 0 8px', fontSize: '17px', color: '#0f172a' }}>
-                                        {bot.name}
-                                    </h3>
+                                    <div style={{ color: '#f59e0b', fontSize: '14px', marginBottom: '10px' }}>
+                                        {bot.rating}
+                                    </div>
 
-                                    <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.5, color: '#475569' }}>
+                                    <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: '#475569' }}>
                                         {bot.description}
                                     </p>
                                 </div>
@@ -326,7 +358,7 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
                                     onClick={() => handleLoadBot(bot)}
                                     style={{
                                         width: '100%',
-                                        padding: '10px 14px',
+                                        padding: '11px 14px',
                                         borderRadius: '8px',
                                         border: 'none',
                                         backgroundColor: '#0284c7',
