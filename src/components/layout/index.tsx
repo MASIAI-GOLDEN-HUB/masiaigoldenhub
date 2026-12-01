@@ -11,7 +11,7 @@ import Footer from './footer';
 import AppHeader from './header';
 import Body from './main-body';
 import LiveDigitAnalyzer from '../live-digit-analyzer';   
-import './layout.scss';
+import LiveDigitAnalyzer from '../live-digit-analyzer';
 
 const Layout = observer(() => {
     const { isDesktop } = useDevice();
