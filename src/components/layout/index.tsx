@@ -151,7 +151,7 @@ const Layout = observer(() => {
             })}
         >
             {!isCallbackPage && <AppHeader isAuthenticating={isAuthenticating || !isInitialAuthCheckComplete} />}
-            <Body
+            <Body>
          <LiveDigitAnalyzer />       
                 <Outlet />
             </Body>
