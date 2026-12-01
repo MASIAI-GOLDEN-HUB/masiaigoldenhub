@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 export type BotCategory = 'Free Bots' | 'Scalper Bots' | 'SpeedBots' | 'Calculator' | 'Strategies';
 
@@ -182,6 +182,11 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
     const [loadingId, setLoadingId] = useState<string | null>(null);
     const [statusMessage, setStatusMessage] = useState<string>('');
 
+    useEffect(() => {
+        document.documentElement.style.overflowY = 'auto';
+        document.body.style.overflowY = 'auto';
+    }, []);
+
     const filteredBots = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return bots.filter(bot => {
@@ -246,10 +251,15 @@ const TradingBotsLibrary: React.FC<TradingBotsLibraryProps> = ({
         <section
             aria-label='Trading Bots Library'
             style={{
-                padding: '20px',
+                padding: '20px 20px 96px',
                 maxWidth: '1200px',
                 margin: '0 auto',
                 fontFamily: 'inherit',
+                minHeight: 'calc(100vh - 180px)',
+                maxHeight: 'calc(100vh - 140px)',
+                overflowY: 'auto',
+                WebkitOverflowScrolling: 'touch',
+                boxSizing: 'border-box',
             }}
         >
             <div
