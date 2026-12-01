@@ -22,10 +22,30 @@ const MARKETS: { label: string; symbol: string; decimals: number }[] = [
     { label: 'Volatility 10 Index', symbol: 'R_10', decimals: 2 },
     { label: 'Volatility 100 (1s) Index', symbol: '1HZ100V', decimals: 2 },
     { label: 'Volatility 75 (1s) Index', symbol: '1HZ75V', decimals: 2 },
+    { label: 'Volatility 50 (1s) Index', symbol: '1HZ50V', decimals: 2 },
+    { label: 'Volatility 25 (1s) Index', symbol: '1HZ25V', decimals: 2 },
     { label: 'Volatility 10 (1s) Index', symbol: '1HZ10V', decimals: 2 },
 ];
 
 const TRADE_TYPES: TradeType[] = ['Even/Odd', 'Over/Under', 'Matches/Differs', 'Rise/Fall'];
+
+const resolveAppId = (): string => {
+    try {
+        const win = window as unknown as Record<string, unknown>;
+        const fromWin = win.__DERIV_APP_ID__ || win.app_id;
+        if (typeof fromWin === 'string' && /^\d+$/.test(fromWin)) return fromWin;
+
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = params.get('app_id');
+        if (fromUrl && /^\d+$/.test(fromUrl)) return fromUrl;
+
+        const storedAppId = localStorage.getItem('app_id') || localStorage.getItem('deriv_app_id');
+        if (storedAppId && /^\d+$/.test(storedAppId)) return storedAppId;
+    } catch {
+        // Fallback to Deriv public demo app_id
+    }
+    return '1089';
+};
 
 const extractLastDigit = (quote: number, decimals: number): number => {
     const fixed = Number(quote).toFixed(decimals);
@@ -35,10 +55,10 @@ const extractLastDigit = (quote: number, decimals: number): number => {
 
 const getDerivToken = (): string | null => {
     try {
-        const directKeys = ['active_loginid', 'client.accounts', 'authToken', 'deriv_token'];
+        const directKeys = ['authToken', 'deriv_token', 'token'];
         for (const k of directKeys) {
             const val = localStorage.getItem(k);
-            if (val && val.length > 15 && !val.startsWith('{')) {
+            if (val && val.length > 12 && !val.startsWith('{')) {
                 return val;
             }
         }
@@ -53,7 +73,7 @@ const getDerivToken = (): string | null => {
         for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i) || '';
             const val = localStorage.getItem(key) || '';
-            if (key.toLowerCase().includes('token') && val.length > 15 && !val.startsWith('{')) {
+            if (key.toLowerCase().includes('token') && val.length > 12 && !val.startsWith('{')) {
                 return val;
             }
         }
@@ -65,7 +85,7 @@ const getDerivToken = (): string | null => {
 
 const BulkTrader: React.FC = () => {
     const [symbol, setSymbol] = useState<string>('R_100');
-    const [tradeType, setTradeType] = useState<TradeType>('Even/Odd');
+    const [tradeType, setTradeType] = useState<TradeType>('Over/Under');
     const [tickCountHistory, setTickCountHistory] = useState<number>(1000);
     const [ticksDuration, setTicksDuration] = useState<number>(1);
     const [stake, setStake] = useState<string>('0.5');
@@ -76,6 +96,7 @@ const BulkTrader: React.FC = () => {
 
     const [currentTick, setCurrentTick] = useState<number | null>(null);
     const [tickHistory, setTickHistory] = useState<TickSample[]>([]);
+    const [feedStatus, setFeedStatus] = useState<string>('Connecting to Deriv live ticks...');
     const [isRunning, setIsRunning] = useState<boolean>(false);
     const [logs, setLogs] = useState<BulkLogItem[]>([]);
 
@@ -92,14 +113,17 @@ const BulkTrader: React.FC = () => {
         document.body.style.overflowY = 'auto';
     }, []);
 
+    // Live Deriv WebSocket tick history + real-time tick stream
     useEffect(() => {
-        const appId = (window as unknown as Record<string, string>).__DERIV_APP_ID__ || '1089';
+        const appId = resolveAppId();
+        const count = Math.max(50, Math.min(5000, Number(tickCountHistory) || 1000));
+        setFeedStatus(`Connecting (${selectedMarket.label})...`);
+
         const ws = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${appId}`);
         wsRef.current = ws;
 
-        const count = Math.max(50, Math.min(5000, Number(tickCountHistory) || 1000));
-
         ws.onopen = () => {
+            setFeedStatus(`Live stream active • ${selectedMarket.label}`);
             ws.send(
                 JSON.stringify({
                     ticks_history: symbol,
@@ -115,6 +139,10 @@ const BulkTrader: React.FC = () => {
         ws.onmessage = event => {
             try {
                 const data = JSON.parse(event.data);
+                if (data.error) {
+                    setFeedStatus(`Feed error: ${data.error.message || 'Unable to stream ticks'}`);
+                    return;
+                }
                 if (data.msg_type === 'history' && data.history?.prices && data.history?.times) {
                     const samples: TickSample[] = data.history.prices.map((p: number, idx: number) => ({
                         quote: Number(p),
@@ -125,19 +153,31 @@ const BulkTrader: React.FC = () => {
                     if (samples.length > 0) {
                         setCurrentTick(samples[samples.length - 1].quote);
                     }
+                    setFeedStatus(`Live ticks (${Math.min(samples.length, count)} loaded) • ${selectedMarket.label}`);
                 } else if (data.msg_type === 'tick' && data.tick) {
                     const quote = Number(data.tick.quote);
-                    const sample: TickSample = {
-                        quote,
-                        lastDigit: extractLastDigit(quote, selectedMarket.decimals),
-                        epoch: Number(data.tick.epoch || Date.now() / 1000),
-                    };
-                    setCurrentTick(quote);
-                    setTickHistory(prev => [...prev.slice(-(count - 1)), sample]);
+                    if (!Number.isNaN(quote)) {
+                        const sample: TickSample = {
+                            quote,
+                            lastDigit: extractLastDigit(quote, selectedMarket.decimals),
+                            epoch: Number(data.tick.epoch || Date.now() / 1000),
+                        };
+                        setCurrentTick(quote);
+                        setTickHistory(prev => [...prev.slice(-(count - 1)), sample]);
+                        setFeedStatus(`Live • ${selectedMarket.label}`);
+                    }
                 }
             } catch {
-                // Ignore malformed socket frames
+                // Ignore non-JSON or malformed frames
             }
+        };
+
+        ws.onerror = () => {
+            setFeedStatus('WebSocket connection error. Retrying when switching market or refreshing.');
+        };
+
+        ws.onclose = () => {
+            setFeedStatus('Tick stream disconnected');
         };
 
         return () => {
@@ -145,7 +185,7 @@ const BulkTrader: React.FC = () => {
                 ws.close();
             }
         };
-    }, [symbol, tickCountHistory, selectedMarket.decimals]);
+    }, [symbol, tickCountHistory, selectedMarket.decimals, selectedMarket.label]);
 
     const digitStats = useMemo(() => {
         const counts = Array.from({ length: 10 }, () => 0);
@@ -156,7 +196,7 @@ const BulkTrader: React.FC = () => {
         return counts.map((c, digit) => ({
             digit,
             count: c,
-            pct: ((c / total) * 100).toFixed(2),
+            pct: tickHistory.length > 0 ? ((c / total) * 100).toFixed(2) : '0.00',
         }));
     }, [tickHistory]);
 
@@ -195,7 +235,7 @@ const BulkTrader: React.FC = () => {
                     id: Date.now(),
                     status: 'ERROR',
                     message:
-                        'No Deriv account token detected in browser storage. Log in to your Deriv account on the site first.',
+                        'No Deriv API token found in browser storage. Log in to your Deriv account on the site first.',
                 },
                 ...prev,
             ]);
@@ -206,7 +246,7 @@ const BulkTrader: React.FC = () => {
         setIsRunning(true);
         setLogs([]);
 
-        const appId = (window as unknown as Record<string, string>).__DERIV_APP_ID__ || '1089';
+        const appId = resolveAppId();
         const tradeWs = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${appId}`);
 
         await new Promise<void>(resolve => {
@@ -270,7 +310,7 @@ const BulkTrader: React.FC = () => {
                     tradeWs.send(JSON.stringify({ buy: proposalId, price: stakeNum }));
                 });
 
-                const buyInfo = buyResp.buy as { contract_id?: number; longcode?: string };
+                const buyInfo = buyResp.buy as { contract_id?: number };
                 setLogs(prev => [
                     {
                         id: Date.now() + i,
@@ -304,9 +344,11 @@ const BulkTrader: React.FC = () => {
             style={{
                 maxWidth: '1160px',
                 margin: '0 auto',
-                padding: '20px 20px 96px',
+                padding: '20px 20px 110px',
                 fontFamily: 'inherit',
                 color: '#0f172a',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
             }}
         >
             {/* Top Controls: MARKET & TRADE TYPE */}
@@ -340,6 +382,7 @@ const BulkTrader: React.FC = () => {
                             borderRadius: '8px',
                             border: '1px solid #cbd5e1',
                             backgroundColor: '#ffffff',
+                            color: '#0f172a',
                             fontSize: '14px',
                             fontWeight: 600,
                         }}
@@ -374,6 +417,7 @@ const BulkTrader: React.FC = () => {
                             borderRadius: '8px',
                             border: '1px solid #cbd5e1',
                             backgroundColor: '#ffffff',
+                            color: '#0f172a',
                             fontSize: '14px',
                             fontWeight: 600,
                         }}
@@ -414,9 +458,11 @@ const BulkTrader: React.FC = () => {
                         borderRadius: '8px',
                         border: '1px solid #cbd5e1',
                         backgroundColor: '#ffffff',
+                        color: '#0f172a',
                         textAlign: 'center',
                         fontSize: '15px',
                         fontWeight: 700,
+                        boxSizing: 'border-box',
                     }}
                 />
             </div>
@@ -437,6 +483,7 @@ const BulkTrader: React.FC = () => {
                 <div style={{ fontSize: '30px', fontWeight: 800, color: '#0284c7' }}>
                     {currentTick !== null ? currentTick.toFixed(selectedMarket.decimals) : '---'}
                 </div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>{feedStatus}</div>
             </div>
 
             {/* 0 - 9 DIGIT DISTRIBUTION RINGS */}
@@ -467,7 +514,7 @@ const BulkTrader: React.FC = () => {
                                     height: '54px',
                                     borderRadius: '50%',
                                     border: isLatest ? '3px solid #0284c7' : '2px solid #cbd5e1',
-                                    backgroundColor: isLatest ? '#e0f2fe' : '#f8fafc',
+                                    backgroundColor: isLatest ? '#e0f2fe' : '#ffffff',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -478,7 +525,7 @@ const BulkTrader: React.FC = () => {
                             >
                                 {item.digit}
                             </div>
-                            <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 600, color: '#475569' }}>
                                 {item.pct}%
                             </span>
                         </div>
@@ -550,8 +597,11 @@ const BulkTrader: React.FC = () => {
                             padding: '10px',
                             borderRadius: '8px',
                             border: '1px solid #cbd5e1',
+                            backgroundColor: '#ffffff',
+                            color: '#0f172a',
                             textAlign: 'center',
                             fontWeight: 700,
+                            boxSizing: 'border-box',
                         }}
                     />
                 </div>
@@ -580,8 +630,11 @@ const BulkTrader: React.FC = () => {
                             padding: '10px',
                             borderRadius: '8px',
                             border: '1px solid #cbd5e1',
+                            backgroundColor: '#ffffff',
+                            color: '#0f172a',
                             textAlign: 'center',
                             fontWeight: 700,
+                            boxSizing: 'border-box',
                         }}
                     />
                 </div>
@@ -610,8 +663,11 @@ const BulkTrader: React.FC = () => {
                             padding: '10px',
                             borderRadius: '8px',
                             border: '1px solid #cbd5e1',
+                            backgroundColor: '#ffffff',
+                            color: '#0f172a',
                             textAlign: 'center',
                             fontWeight: 700,
+                            boxSizing: 'border-box',
                         }}
                     />
                 </div>
@@ -639,6 +695,8 @@ const BulkTrader: React.FC = () => {
                             padding: '9px',
                             borderRadius: '8px',
                             border: '1px solid #cbd5e1',
+                            backgroundColor: '#ffffff',
+                            color: '#0f172a',
                             textAlign: 'center',
                             fontWeight: 700,
                         }}
@@ -662,7 +720,7 @@ const BulkTrader: React.FC = () => {
                     gap: '14px',
                     padding: '14px',
                     borderRadius: '12px',
-                    backgroundColor: '#f8fafc',
+                    backgroundColor: '#ffffff',
                     border: '1px solid #e2e8f0',
                 }}
             >
@@ -730,8 +788,8 @@ const BulkTrader: React.FC = () => {
                         color: '#713f12',
                     }}
                 >
-                    Trading synthetic indices and bulk contracts involves high risk. Always test on a Demo account
-                    first and manage your stake size carefully.
+                    Trading synthetic indices and bulk contracts involves high risk. Test on a Demo account first and
+                    keep risk per trade controlled.
                 </div>
             )}
 
