@@ -813,7 +813,14 @@ const AnalysisTool: React.FC = () => {
                         Live Digit Signals ({selectedSymbol})
                     </h3>
                     <div style={{ display: 'grid', gap: '10px' }}>
-                        <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div
+                            style={{
+                                padding: '12px',
+                                borderRadius: '8px',
+                                backgroundColor: '#f8fafc',
+                                border: '1px solid #e2e8f0',
+                            }}
+                        >
                             <strong>Over/Under Strategy Trigger (Barrier {overUnderBarrier}):</strong>{' '}
                             {stats.streakCount >= 3 ? (
                                 <span style={{ color: '#16a34a', fontWeight: 700 }}>
@@ -828,13 +835,27 @@ const AnalysisTool: React.FC = () => {
                                 </span>
                             )}
                         </div>
-                        <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div
+                            style={{
+                                padding: '12px',
+                                borderRadius: '8px',
+                                backgroundColor: '#f8fafc',
+                                border: '1px solid #e2e8f0',
+                            }}
+                        >
                             <strong>Matches / Differs Bias:</strong> Highest digit is{' '}
                             <strong>{stats.maxDigit}</strong> ({stats.percentages[stats.maxDigit].toFixed(1)}%) —
                             Lowest digit is <strong>{stats.minDigit}</strong> (
                             {stats.percentages[stats.minDigit].toFixed(1)}%)
                         </div>
-                        <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div
+                            style={{
+                                padding: '12px',
+                                borderRadius: '8px',
+                                backgroundColor: '#f8fafc',
+                                border: '1px solid #e2e8f0',
+                            }}
+                        >
                             <strong>Even / Odd Bias:</strong>{' '}
                             {stats.evenPct > stats.oddPct
                                 ? `Even leading (${stats.evenPct.toFixed(1)}% vs ${stats.oddPct.toFixed(1)}%)`
@@ -888,7 +909,9 @@ const AnalysisTool: React.FC = () => {
                                 step='0.1'
                                 min='1.1'
                                 value={martingaleMultiplier}
-                                onChange={e => setMartingaleMultiplier(Math.max(1.1, Number(e.target.value) || 2.1))}
+                                onChange={e =>
+                                    setMartingaleMultiplier(Math.max(1.1, Number(e.target.value) || 2.1))
+                                }
                                 style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                             />
                         </div>
