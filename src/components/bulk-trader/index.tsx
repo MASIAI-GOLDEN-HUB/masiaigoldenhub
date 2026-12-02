@@ -29,13 +29,17 @@ const MARKETS: { label: string; symbol: string; decimals: number }[] = [
 
 const TRADE_TYPES: TradeType[] = ['Even/Odd', 'Over/Under', 'Matches/Differs', 'Rise/Fall'];
 
+const DEFAULT_APP_ID = '355hPiJB7yMmMeHiOQNdB';
+
 const resolveAppId = (): string => {
     try {
         const win = window as unknown as Record<string, unknown>;
         const env = (import.meta as unknown as { env?: Record<string, string> })?.env;
+        const procEnv = typeof process !== 'undefined' ? process.env : undefined;
         const candidates = [
-            env?.VITE_DERIV_APP_ID,
+            procEnv?.NEXT_PUBLIC_DERIV_APP_ID,
             env?.NEXT_PUBLIC_DERIV_APP_ID,
+            env?.VITE_DERIV_APP_ID,
             win.__DERIV_APP_ID__,
             win.app_id,
             new URLSearchParams(window.location.search).get('app_id'),
@@ -45,14 +49,14 @@ const resolveAppId = (): string => {
         ];
 
         for (const candidate of candidates) {
-            if (typeof candidate === 'string' && /^\d+$/.test(candidate.trim())) {
+            if (typeof candidate === 'string' && candidate.trim().length > 0) {
                 return candidate.trim();
             }
         }
     } catch {
         // Fallback below
     }
-    return '1089';
+    return DEFAULT_APP_ID;
 };
 
 const extractLastDigit = (quote: number, decimals: number): number => {
