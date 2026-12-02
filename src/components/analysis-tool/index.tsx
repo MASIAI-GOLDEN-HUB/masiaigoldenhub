@@ -1,770 +1,971 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// @ts-nocheck
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
-type SubTab = 'Digits' | 'Signals' | 'Analysis Tool' | 'SL Tools' | 'All Analysis' | 'Tick Analyser';
+type SubTab = 'dcircles' | 'signals' | 'analysis_tool' | 'sl_tools' | 'all_analysis' | 'tick_analyser';
 
-interface TickSample {
-    quote: number;
-    lastDigit: number;
-    epoch: number;
+interface SymbolOption {
+    symbol: string;
+    display_name: string;
 }
 
-const MARKETS: { label: string; symbol: string; decimals: number }[] = [
-    { label: 'Volatility 10 (1s) Index', symbol: '1HZ10V', decimals: 2 },
-    { label: 'Volatility 25 (1s) Index', symbol: '1HZ25V', decimals: 2 },
-    { label: 'Volatility 50 (1s) Index', symbol: '1HZ50V', decimals: 2 },
-    { label: 'Volatility 75 (1s) Index', symbol: '1HZ75V', decimals: 2 },
-    { label: 'Volatility 100 (1s) Index', symbol: '1HZ100V', decimals: 2 },
-    { label: 'Volatility 10 Index', symbol: 'R_10', decimals: 2 },
-    { label: 'Volatility 25 Index', symbol: 'R_25', decimals: 2 },
-    { label: 'Volatility 50 Index', symbol: 'R_50', decimals: 2 },
-    { label: 'Volatility 75 Index', symbol: 'R_75', decimals: 2 },
-    { label: 'Volatility 100 Index', symbol: 'R_100', decimals: 2 },
+const DEFAULT_SYMBOLS: SymbolOption[] = [
+    { symbol: '1HZ10V', display_name: 'Volatility 10 (1s) Index' },
+    { symbol: '1HZ25V', display_name: 'Volatility 25 (1s) Index' },
+    { symbol: '1HZ50V', display_name: 'Volatility 50 (1s) Index' },
+    { symbol: '1HZ75V', display_name: 'Volatility 75 (1s) Index' },
+    { symbol: '1HZ100V', display_name: 'Volatility 100 (1s) Index' },
+    { symbol: 'R_10', display_name: 'Volatility 10 Index' },
+    { symbol: 'R_25', display_name: 'Volatility 25 Index' },
+    { symbol: 'R_50', display_name: 'Volatility 50 Index' },
+    { symbol: 'R_75', display_name: 'Volatility 75 Index' },
+    { symbol: 'R_100', display_name: 'Volatility 100 Index' },
+    { symbol: 'JD10', display_name: 'Jump 10 Index' },
+    { symbol: 'JD25', display_name: 'Jump 25 Index' },
+    { symbol: 'JD50', display_name: 'Jump 50 Index' },
+    { symbol: 'JD75', display_name: 'Jump 75 Index' },
+    { symbol: 'JD100', display_name: 'Jump 100 Index' },
 ];
 
-const SUB_TABS: SubTab[] = [
-    'Digits',
-    'Signals',
-    'Analysis Tool',
-    'SL Tools',
-    'All Analysis',
-    'Tick Analyser',
-];
+const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=1089';
 
-const APP_IDS = ['355hPiJB7yMmMeHiOQNdB', '1089'];
-
-const extractLastDigit = (quote: number, decimals: number): number => {
-    const fixed = Number(quote).toFixed(decimals);
-    const digitsOnly = fixed.replace(/\D/g, '');
-    return Number(digitsOnly.slice(-1) || 0);
-};
-
-const getAppIdList = (): string[] => {
-    const list: string[] = [];
-    try {
-        const win = window as unknown as Record<string, unknown>;
-        const env = (import.meta as unknown as { env?: Record<string, string> })?.env;
-        const procEnv = typeof process !== 'undefined' ? process.env : undefined;
-        const sources = [
-            procEnv?.NEXT_PUBLIC_DERIV_APP_ID,
-            env?.NEXT_PUBLIC_DERIV_APP_ID,
-            env?.VITE_DERIV_APP_ID,
-            win.__DERIV_APP_ID__,
-            win.app_id,
-            new URLSearchParams(window.location.search).get('app_id'),
-            localStorage.getItem('config.app_id'),
-            localStorage.getItem('app_id'),
-            localStorage.getItem('deriv_app_id'),
-            ...APP_IDS,
-        ];
-        for (const s of sources) {
-            if (typeof s === 'string' && s.trim().length > 0 && !list.includes(s.trim())) {
-                list.push(s.trim());
-            }
-        }
-    } catch {
-        return APP_IDS;
-    }
-    return list.length > 0 ? list : APP_IDS;
-};
-
-interface AnalysisToolProps {
-    onSendToBulkTrader?: (setup: {
-        symbol: string;
-        barrierDigit: number;
-        tradeType: 'Even/Odd' | 'Over/Under' | 'Matches/Differs';
-    }) => void;
+function extractLastDigit(price: number, pipSize: number): number {
+    const fixed = price.toFixed(pipSize);
+    const ch = fixed[fixed.length - 1];
+    const d = Number(ch);
+    return Number.isNaN(d) ? 0 : d;
 }
 
-const AnalysisTool: React.FC<AnalysisToolProps> = ({ onSendToBulkTrader }) => {
-    const [activeSubTab, setActiveSubTab] = useState<SubTab>('Digits');
-    const [symbol, setSymbol] = useState<string>('1HZ10V');
+const AnalysisTool: React.FC = () => {
+    const [activeSubTab, setActiveSubTab] = useState<SubTab>('dcircles');
+    const [symbols, setSymbols] = useState<SymbolOption[]>(DEFAULT_SYMBOLS);
+    const [selectedSymbol, setSelectedSymbol] = useState<string>('1HZ10V');
     const [ticksWindow, setTicksWindow] = useState<number>(1000);
-    const [barrier, setBarrier] = useState<number>(4);
-    const [fastMode, setFastMode] = useState<boolean>(true);
-    const [isMonitoring, setIsMonitoring] = useState<boolean>(true);
-    const [showDisclaimer, setShowDisclaimer] = useState<boolean>(false);
-    const [streamNonce, setStreamNonce] = useState<number>(0);
+    const [overUnderBarrier, setOverUnderBarrier] = useState<number>(5);
+    const [wideEye, setWideEye] = useState<boolean>(false);
+    const [launchAi, setLaunchAi] = useState<boolean>(false);
 
-    const [ticks, setTicks] = useState<TickSample[]>([]);
-    const [feedStatus, setFeedStatus] = useState<string>('Connecting to Deriv live ticks...');
+    const [prices, setPrices] = useState<number[]>([]);
+    const [pipSize, setPipSize] = useState<number>(2);
+    const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
+
+    // SL Tools calculator state
+    const [stake, setStake] = useState<number>(1);
+    const [martingaleMultiplier, setMartingaleMultiplier] = useState<number>(2.1);
+    const [maxSteps, setMaxSteps] = useState<number>(5);
 
     const wsRef = useRef<WebSocket | null>(null);
-
-    const market = useMemo(
-        () => MARKETS.find(m => m.symbol === symbol) || MARKETS[0],
-        [symbol]
-    );
-
-    const restartFeed = useCallback(() => {
-        setStreamNonce(n => n + 1);
-    }, []);
+    const subIdRef = useRef<string | null>(null);
 
     useEffect(() => {
-        document.documentElement.style.overflowY = 'auto';
-        document.body.style.overflowY = 'auto';
-    }, []);
+        let isMounted = true;
+        setStatus('connecting');
+        setPrices([]);
 
-    useEffect(() => {
-        if (!isMonitoring) return;
+        const ws = new WebSocket(WS_URL);
+        wsRef.current = ws;
 
-        let disposed = false;
-        let pingTimer: ReturnType<typeof setInterval> | null = null;
-        let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
-        let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+        ws.onopen = () => {
+            if (!isMounted) return;
+            ws.send(JSON.stringify({ active_symbols: 'brief', product_type: 'basic' }));
+            ws.send(
+                JSON.stringify({
+                    ticks_history: selectedSymbol,
+                    end: 'latest',
+                    count: Math.min(Math.max(ticksWindow, 50), 5000),
+                    style: 'ticks',
+                    subscribe: 1,
+                })
+            );
+        };
 
-        const candidates = getAppIdList();
-        const count = Math.max(50, Math.min(5000, Number(ticksWindow) || 1000));
-
-        const connectWithIndex = (idx: number) => {
-            if (disposed) return;
-            const appId = candidates[idx] || '1089';
-            setFeedStatus(`Connecting (${market.label}, app_id ${appId})...`);
-
-            const ws = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${appId}`);
-            wsRef.current = ws;
-
-            timeoutTimer = setTimeout(() => {
-                if (!disposed && ws.readyState === WebSocket.CONNECTING) {
-                    ws.close();
-                    if (idx + 1 < candidates.length) {
-                        connectWithIndex(idx + 1);
-                    }
-                }
-            }, 3500);
-
-            ws.onopen = () => {
-                if (timeoutTimer) {
-                    clearTimeout(timeoutTimer);
-                    timeoutTimer = null;
-                }
-                if (disposed) {
-                    ws.close();
+        ws.onmessage = event => {
+            if (!isMounted) return;
+            try {
+                const data = JSON.parse(event.data);
+                if (data.error) {
+                    setStatus('error');
                     return;
                 }
-                setFeedStatus(`Live (${market.label})`);
-                ws.send(
-                    JSON.stringify({
-                        ticks_history: symbol,
-                        adjust_start_time: 1,
-                        count,
-                        end: 'latest',
-                        style: 'ticks',
-                        subscribe: 1,
-                    })
-                );
-
-                pingTimer = setInterval(() => {
-                    if (ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({ ping: 1 }));
+                if (data.msg_type === 'active_symbols' && Array.isArray(data.active_symbols)) {
+                    const synthetics = data.active_symbols
+                        .filter((s: any) => s.market === 'synthetic_index' && s.exchange_is_open)
+                        .map((s: any) => ({ symbol: s.symbol, display_name: s.display_name }));
+                    if (synthetics.length > 0) {
+                        setSymbols(synthetics);
                     }
-                }, 25000);
-            };
-
-            ws.onmessage = event => {
-                if (disposed) return;
-                try {
-                    const data = JSON.parse(event.data);
-                    if (data.error) {
-                        setFeedStatus(`Notice: ${data.error.message || data.error.code}`);
-                        if (idx + 1 < candidates.length) {
-                            ws.close();
-                            connectWithIndex(idx + 1);
-                        }
-                        return;
-                    }
-                    if (data.msg_type === 'history' && data.history?.prices && data.history?.times) {
-                        const loaded: TickSample[] = data.history.prices.map((p: number, i: number) => ({
-                            quote: Number(p),
-                            lastDigit: extractLastDigit(Number(p), market.decimals),
-                            epoch: Number(data.history.times[i] || Date.now() / 1000),
-                        }));
-                        setTicks(loaded.slice(-count));
-                        setFeedStatus(`Live (${Math.min(loaded.length, count)}/${count} ticks) • ${market.label}`);
-                    } else if (data.msg_type === 'tick' && data.tick) {
-                        const quote = Number(data.tick.quote);
-                        if (!Number.isNaN(quote)) {
-                            const nextSample: TickSample = {
-                                quote,
-                                lastDigit: extractLastDigit(quote, market.decimals),
-                                epoch: Number(data.tick.epoch || Date.now() / 1000),
-                            };
-                            setTicks(prev => [...prev.slice(-(count - 1)), nextSample]);
-                            setFeedStatus(`Live (${count} window) • ${market.label}`);
-                        }
-                    }
-                } catch {
-                    // Ignore non-JSON frames
                 }
-            };
-
-            ws.onerror = () => {
-                if (timeoutTimer) {
-                    clearTimeout(timeoutTimer);
-                    timeoutTimer = null;
+                if (data.msg_type === 'history' && data.history?.prices) {
+                    const pSize = typeof data.pip_size === 'number' ? data.pip_size : 2;
+                    setPipSize(pSize);
+                    setPrices(data.history.prices.map((p: number | string) => Number(p)));
+                    if (data.subscription?.id) subIdRef.current = data.subscription.id;
+                    setStatus('live');
                 }
-                if (!disposed && idx + 1 < candidates.length) {
-                    connectWithIndex(idx + 1);
+                if (data.msg_type === 'tick' && data.tick?.quote !== undefined) {
+                    if (typeof data.tick.pip_size === 'number') setPipSize(data.tick.pip_size);
+                    if (data.subscription?.id) subIdRef.current = data.subscription.id;
+                    setPrices(prev => {
+                        const limit = Math.min(Math.max(ticksWindow, 50), 5000);
+                        const next = [...prev, Number(data.tick.quote)];
+                        return next.length > limit ? next.slice(next.length - limit) : next;
+                    });
+                    setStatus('live');
                 }
-            };
-
-            ws.onclose = () => {
-                if (pingTimer) {
-                    clearInterval(pingTimer);
-                    pingTimer = null;
-                }
-                if (!disposed && isMonitoring) {
-                    setFeedStatus('Reconnecting stream...');
-                    reconnectTimer = setTimeout(() => connectWithIndex(idx), 2000);
-                }
-            };
-        };
-
-        connectWithIndex(0);
-
-        return () => {
-            disposed = true;
-            if (pingTimer) clearInterval(pingTimer);
-            if (timeoutTimer) clearTimeout(timeoutTimer);
-            if (reconnectTimer) clearTimeout(reconnectTimer);
-            if (
-                wsRef.current &&
-                (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)
-            ) {
-                wsRef.current.close();
+            } catch {
+                // ignore malformed frames
             }
         };
-    }, [symbol, ticksWindow, market.decimals, market.label, isMonitoring, streamNonce]);
 
-    const analysis = useMemo(() => {
-        const counts = Array.from({ length: 10 }, () => 0);
-        let even = 0;
-        let over = 0;
+        ws.onerror = () => {
+            if (isMounted) setStatus('error');
+        };
 
-        for (const t of ticks) {
-            counts[t.lastDigit] += 1;
-            if (t.lastDigit % 2 === 0) even += 1;
-            if (t.lastDigit > barrier) over += 1;
+        return () => {
+            isMounted = false;
+            if (ws.readyState === WebSocket.OPEN && subIdRef.current) {
+                ws.send(JSON.stringify({ forget: subIdRef.current }));
+            }
+            ws.close();
+        };
+    }, [selectedSymbol, ticksWindow]);
+
+    const stats = useMemo(() => {
+        const limit = Math.min(Math.max(ticksWindow, 50), 5000);
+        const slice = prices.slice(-limit);
+        const total = slice.length;
+        const digits = slice.map(p => extractLastDigit(p, pipSize));
+        const counts = Array(10).fill(0);
+        digits.forEach(d => {
+            counts[d] += 1;
+        });
+
+        const percentages = counts.map(c => (total > 0 ? (c / total) * 100 : 0));
+        let maxDigit = 0;
+        let minDigit = 0;
+        for (let i = 1; i < 10; i++) {
+            if (counts[i] > counts[maxDigit]) maxDigit = i;
+            if (counts[i] < counts[minDigit]) minDigit = i;
         }
 
-        const total = ticks.length;
-        const digits = counts.map((count, digit) => ({
-            digit,
-            count,
-            pct: total > 0 ? (count / total) * 100 : 0,
-        }));
+        const currentPrice = slice.length > 0 ? slice[slice.length - 1] : null;
+        const currentDigit = digits.length > 0 ? digits[digits.length - 1] : null;
 
-        const ranked = [...digits].sort((a, b) => b.count - a.count);
-        const highest = ranked[0] || null;
-        const lowest = ranked[ranked.length - 1] || null;
+        const evenCount = digits.filter(d => d % 2 === 0).length;
+        const oddCount = total - evenCount;
+        const evenPct = total > 0 ? (evenCount / total) * 100 : 0;
+        const oddPct = total > 0 ? (oddCount / total) * 100 : 0;
 
-        const evenPct = total > 0 ? ((even / total) * 100).toFixed(1) : '0.0';
-        const oddPct = total > 0 ? (((total - even) / total) * 100).toFixed(1) : '0.0';
-        const overPct = total > 0 ? ((over / total) * 100).toFixed(1) : '0.0';
-        const underPct = total > 0 ? (((total - over) / total) * 100).toFixed(1) : '0.0';
+        const underCount = digits.filter(d => d < overUnderBarrier).length;
+        const equalCount = digits.filter(d => d === overUnderBarrier).length;
+        const overCount = digits.filter(d => d > overUnderBarrier).length;
+        const underPct = total > 0 ? (underCount / total) * 100 : 0;
+        const equalPct = total > 0 ? (equalCount / total) * 100 : 0;
+        const overPct = total > 0 ? (overCount / total) * 100 : 0;
 
-        let streakChar: 'E' | 'O' | null = null;
+        const recentDigits = digits.slice(-15);
+        const recentEO = digits.slice(-10).map(d => (d % 2 === 0 ? 'E' : 'O'));
+        const recentUO = digits.slice(-10).map(d => (d > overUnderBarrier ? 'O' : d < overUnderBarrier ? 'U' : '='));
+
+        // Consecutive losing/matching digit streak detection for Over/Under
+        let streakType: 'under' | 'over' | null = null;
         let streakCount = 0;
-        for (let i = ticks.length - 1; i >= 0; i--) {
-            const c: 'E' | 'O' = ticks[i].lastDigit % 2 === 0 ? 'E' : 'O';
-            if (streakChar === null) {
-                streakChar = c;
-                streakCount = 1;
-            } else if (streakChar === c) {
-                streakCount += 1;
+        for (let i = digits.length - 1; i >= 0; i--) {
+            const d = digits[i];
+            if (d <= overUnderBarrier) {
+                if (streakType === null || streakType === 'under') {
+                    streakType = 'under';
+                    streakCount++;
+                } else break;
             } else {
-                break;
+                if (streakType === null || streakType === 'over') {
+                    streakType = 'over';
+                    streakCount++;
+                } else break;
             }
         }
 
         return {
             total,
             digits,
-            highest,
-            lowest,
+            counts,
+            percentages,
+            maxDigit,
+            minDigit,
+            currentPrice,
+            currentDigit,
+            evenCount,
+            oddCount,
             evenPct,
             oddPct,
-            overPct,
+            underCount,
+            equalCount,
+            overCount,
             underPct,
-            streakChar,
+            equalPct,
+            overPct,
+            recentDigits,
+            recentEO,
+            recentUO,
+            streakType,
             streakCount,
-            recentTicks: ticks.slice(-15).reverse(),
         };
-    }, [ticks, barrier]);
+    }, [prices, pipSize, ticksWindow, overUnderBarrier]);
 
-    const latest = ticks[ticks.length - 1] || null;
-    const targetCount = Math.max(50, Math.min(5000, Number(ticksWindow) || 1000));
+    const martingaleSchedule = useMemo(() => {
+        const rows = [];
+        let cumulative = 0;
+        for (let step = 1; step <= maxSteps; step++) {
+            const stepStake = Number((stake * Math.pow(martingaleMultiplier, step - 1)).toFixed(2));
+            cumulative = Number((cumulative + stepStake).toFixed(2));
+            rows.push({ step, stepStake, cumulative });
+        }
+        return rows;
+    }, [stake, martingaleMultiplier, maxSteps]);
 
-    const getDigitColor = (digit: number): string => {
-        if (analysis.highest?.digit === digit && analysis.total > 0) return '#16a34a';
-        if (analysis.lowest?.digit === digit && analysis.total > 0) return '#ef4444';
-        return '#0284c7';
-    };
+    const subTabs: { id: SubTab; label: string }[] = [
+        { id: 'dcircles', label: 'Dcircles' },
+        { id: 'signals', label: 'Signals' },
+        { id: 'analysis_tool', label: 'Analysis Tool' },
+        { id: 'sl_tools', label: 'SL Tools' },
+        { id: 'all_analysis', label: 'All Analysis' },
+        { id: 'tick_analyser', label: 'Tick Analyser' },
+    ];
 
     return (
-        <div style={{ width: '100%', padding: '14px 16px 120px', boxSizing: 'border-box' }}>
-            <section
-                aria-label='Analysis Tool'
+        <div
+            style={{
+                padding: '16px',
+                backgroundColor: '#f5f7fa',
+                minHeight: 'calc(100vh - 110px)',
+                fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+                color: '#1e293b',
+            }}
+        >
+            {/* Top Sub-Navigation Pills */}
+            <div
                 style={{
-                    maxWidth: '1160px',
-                    margin: '0 auto',
-                    padding: '18px',
-                    borderRadius: '14px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '8px',
+                    marginBottom: '16px',
                     backgroundColor: '#ffffff',
-                    color: '#0f172a',
-                    border: '1px solid #e2e8f0',
-                    boxShadow: '0 6px 20px rgba(15, 23, 42, 0.08)',
+                    padding: '8px 12px',
+                    borderRadius: '10px',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                 }}
             >
-                {/* Sub-navigation bar */}
-                <div
-                    style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        paddingBottom: '12px',
-                        marginBottom: '16px',
-                        borderBottom: '1px solid #e2e8f0',
-                    }}
-                >
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                        {SUB_TABS.map(tab => {
-                            const active = activeSubTab === tab;
-                            return (
-                                <button
-                                    key={tab}
-                                    type='button'
-                                    onClick={() => setActiveSubTab(tab)}
-                                    style={{
-                                        padding: '7px 14px',
-                                        borderRadius: '8px',
-                                        border: active ? 'none' : '1px solid #cbd5e1',
-                                        backgroundColor: active ? '#0284c7' : '#f8fafc',
-                                        color: active ? '#ffffff' : '#334155',
-                                        fontWeight: 700,
-                                        fontSize: '12px',
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    {tab}
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#475569' }}>
-                        <span>{feedStatus}</span>
+                {subTabs.map(tab => {
+                    const active = activeSubTab === tab.id;
+                    return (
                         <button
-                            type='button'
-                            onClick={restartFeed}
+                            key={tab.id}
+                            onClick={() => setActiveSubTab(tab.id)}
                             style={{
-                                padding: '5px 10px',
-                                borderRadius: '6px',
-                                border: '1px solid #cbd5e1',
-                                backgroundColor: '#f8fafc',
-                                color: '#0284c7',
-                                fontWeight: 700,
-                                fontSize: '11px',
+                                padding: '8px 16px',
+                                borderRadius: '8px',
+                                border: active ? '1px solid #0284c7' : '1px solid #e2e8f0',
+                                backgroundColor: active ? '#0284c7' : '#ffffff',
+                                color: active ? '#ffffff' : '#334155',
+                                fontWeight: 600,
+                                fontSize: '13px',
                                 cursor: 'pointer',
+                                transition: 'all 0.15s ease',
                             }}
                         >
-                            Reconnect
+                            {tab.label}
                         </button>
-                    </div>
-                </div>
-
-                {/* Market Dropdown */}
-                <div style={{ marginBottom: '16px' }}>
-                    <select
-                        value={symbol}
-                        onChange={e => setSymbol(e.target.value)}
+                    );
+                })}
+                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+                    <span
                         style={{
-                            width: '100%',
-                            padding: '11px 14px',
-                            borderRadius: '8px',
-                            border: '1px solid #cbd5e1',
-                            backgroundColor: '#f8fafc',
-                            color: '#0f172a',
-                            fontSize: '14px',
-                            fontWeight: 700,
-                        }}
-                    >
-                        {MARKETS.map(m => (
-                            <option key={m.symbol} value={m.symbol}>
-                                {m.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                {/* Price Readout (Left) & Active Digit (Right) */}
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '14px 18px',
-                        borderRadius: '10px',
-                        backgroundColor: '#f8fafc',
-                        border: '1px solid #e2e8f0',
-                        marginBottom: '16px',
-                    }}
-                >
-                    <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a' }}>
-                        {latest ? latest.quote.toFixed(market.decimals) : '---.--'}
-                    </div>
-                    <div style={{ fontSize: '32px', fontWeight: 900, color: '#0284c7' }}>
-                        {latest ? latest.lastDigit : '-'}
-                    </div>
-                </div>
-
-                {/* Ticks Window Row */}
-                <div
-                    style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        gap: '12px',
-                        marginBottom: '18px',
-                    }}
-                >
-                    <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
-                        Ticks window:
-                    </label>
-                    <input
-                        type='number'
-                        min={50}
-                        max={5000}
-                        value={ticksWindow}
-                        onChange={e => setTicksWindow(Number(e.target.value) || 1000)}
-                        style={{
-                            width: '120px',
-                            padding: '8px 10px',
-                            borderRadius: '8px',
-                            border: '1px solid #cbd5e1',
-                            fontSize: '14px',
-                            fontWeight: 700,
-                            textAlign: 'center',
+                            width: '9px',
+                            height: '9px',
+                            borderRadius: '50%',
+                            backgroundColor:
+                                status === 'live' ? '#16a34a' : status === 'connecting' ? '#f59e0b' : '#dc2626',
                         }}
                     />
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>(50–5000)</span>
+                    <span style={{ fontWeight: 600, color: '#475569' }}>
+                        {status === 'live' ? 'Live' : status === 'connecting' ? 'Connecting...' : 'Reconnecting'}
+                    </span>
+                </div>
+            </div>
+
+            {/* Market & Ticks Header Card */}
+            <div
+                style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '12px',
+                    padding: '16px 20px',
+                    marginBottom: '16px',
+                    boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                }}
+            >
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', marginBottom: '14px' }}>
+                    <button
+                        onClick={() => setWideEye(v => !v)}
+                        style={{
+                            padding: '7px 14px',
+                            borderRadius: '20px',
+                            border: 'none',
+                            backgroundColor: wideEye ? '#dc2626' : '#ef4444',
+                            color: '#ffffff',
+                            fontWeight: 700,
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        {wideEye ? 'Wide Eye: ON' : 'Wide Eye'}
+                    </button>
+                    <button
+                        onClick={() => setLaunchAi(v => !v)}
+                        style={{
+                            padding: '7px 14px',
+                            borderRadius: '20px',
+                            border: 'none',
+                            backgroundColor: launchAi ? '#0369a1' : '#0284c7',
+                            color: '#ffffff',
+                            fontWeight: 700,
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        {launchAi ? 'AI Active' : 'Launch AI'}
+                    </button>
+                    <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 'auto', fontWeight: 600 }}>
+                        MASIAI GOLDEN HUB • {stats.total}/{ticksWindow} ticks
+                    </span>
                 </div>
 
-                {/* Digit Distribution Circles (0 - 9) with Pointer */}
-                <div style={{ marginBottom: '20px' }}>
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                        gap: '16px',
+                        alignItems: 'center',
+                    }}
+                >
+                    <div>
+                        <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>
+                            Select Market:
+                        </label>
+                        <select
+                            value={selectedSymbol}
+                            onChange={e => setSelectedSymbol(e.target.value)}
+                            style={{
+                                width: '100%',
+                                padding: '9px 12px',
+                                borderRadius: '8px',
+                                border: '1px solid #cbd5e1',
+                                fontSize: '14px',
+                                fontWeight: 600,
+                                backgroundColor: '#ffffff',
+                            }}
+                        >
+                            {symbols.map(s => (
+                                <option key={s.symbol} value={s.symbol}>
+                                    {s.display_name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     <div
                         style={{
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            marginBottom: '10px',
-                            fontSize: '13px',
-                            fontWeight: 700,
+                            backgroundColor: '#f8fafc',
+                            padding: '10px 16px',
+                            borderRadius: '10px',
+                            border: '1px solid #e2e8f0',
                         }}
                     >
-                        <span>Last {targetCount} ticks digit distribution</span>
-                        <span style={{ color: '#64748b' }}>
-                            {analysis.total}/{targetCount}
-                        </span>
+                        <div>
+                            <div style={{ fontSize: '11px', color: '#64748b' }}>Live Quote</div>
+                            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a' }}>
+                                {stats.currentPrice !== null ? stats.currentPrice.toFixed(pipSize) : '---'}
+                            </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                            <div style={{ fontSize: '11px', color: '#64748b' }}>Last Digit</div>
+                            <div style={{ fontSize: '24px', fontWeight: 800, color: '#0284c7' }}>
+                                {stats.currentDigit !== null ? stats.currentDigit : '-'}
+                            </div>
+                        </div>
                     </div>
 
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(10, minmax(56px, 1fr))',
-                            gap: '8px',
-                            overflowX: 'auto',
-                            paddingBottom: '6px',
-                        }}
-                    >
-                        {analysis.digits.map(item => {
-                            const isCurrent = latest?.lastDigit === item.digit;
-                            const bg = getDigitColor(item.digit);
-
-                            return (
-                                <div
-                                    key={item.digit}
-                                    style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            height: '14px',
-                                            fontSize: '11px',
-                                            lineHeight: '14px',
-                                            color: isCurrent ? '#0f172a' : 'transparent',
-                                            fontWeight: 900,
-                                        }}
-                                    >
-                                        ▼
-                                    </div>
-                                    <div
-                                        style={{
-                                            width: '48px',
-                                            height: '48px',
-                                            borderRadius: '50%',
-                                            backgroundColor: bg,
-                                            color: '#ffffff',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontSize: '16px',
-                                            fontWeight: 800,
-                                            boxShadow: isCurrent ? '0 0 0 3px #0f172a' : 'none',
-                                        }}
-                                    >
-                                        {item.digit}
-                                    </div>
-                                    <div
-                                        style={{
-                                            marginTop: '6px',
-                                            padding: '2px 6px',
-                                            borderRadius: '6px',
-                                            fontSize: '11px',
-                                            fontWeight: 700,
-                                            backgroundColor: isCurrent ? '#fef08a' : '#f1f5f9',
-                                            color: '#0f172a',
-                                        }}
-                                    >
-                                        {item.pct.toFixed(1)}%
-                                    </div>
-                                </div>
-                            );
-                        })}
+                    <div>
+                        <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>
+                            Ticks window (50–5000):
+                        </label>
+                        <input
+                            type='number'
+                            min={50}
+                            max={5000}
+                            step={50}
+                            value={ticksWindow}
+                            onChange={e => setTicksWindow(Math.min(5000, Math.max(50, Number(e.target.value) || 1000)))}
+                            style={{
+                                width: '100%',
+                                padding: '9px 12px',
+                                borderRadius: '8px',
+                                border: '1px solid #cbd5e1',
+                                fontSize: '14px',
+                                fontWeight: 600,
+                            }}
+                        />
                     </div>
                 </div>
+            </div>
 
-                {/* Mode-Specific Analytical Panels */}
-                {activeSubTab === 'Signals' && (
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                            gap: '12px',
-                            marginBottom: '18px',
-                        }}
-                    >
-                        <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>EVEN / ODD SIGNAL</div>
-                            <div style={{ fontSize: '16px', fontWeight: 800, marginTop: '4px' }}>
-                                Even {analysis.evenPct}% • Odd {analysis.oddPct}%
-                            </div>
-                            <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
-                                Active Streak: {analysis.streakChar ? `${analysis.streakCount}x ${analysis.streakChar === 'E' ? 'Even' : 'Odd'}` : 'None'}
-                            </div>
-                        </div>
-
-                        <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>OVER / UNDER BARRIER</div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-                                <span style={{ fontSize: '12px', fontWeight: 700 }}>Barrier:</span>
-                                <select
-                                    value={barrier}
-                                    onChange={e => setBarrier(Number(e.target.value))}
-                                    style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700 }}
-                                >
-                                    {Array.from({ length: 10 }, (_, d) => (
-                                        <option key={d} value={d}>
-                                            {d}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div style={{ fontSize: '13px', fontWeight: 700, marginTop: '6px' }}>
-                                Over {barrier}: {analysis.overPct}% • Under/Equal {barrier}: {analysis.underPct}%
-                            </div>
-                        </div>
-
-                        <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>EXTREME DIGITS</div>
-                            <div style={{ fontSize: '14px', fontWeight: 800, color: '#16a34a', marginTop: '6px' }}>
-                                Highest: {analysis.highest ? `${analysis.highest.digit} (${analysis.highest.pct.toFixed(1)}%)` : '-'}
-                            </div>
-                            <div style={{ fontSize: '14px', fontWeight: 800, color: '#ef4444', marginTop: '4px' }}>
-                                Lowest: {analysis.lowest ? `${analysis.lowest.digit} (${analysis.lowest.pct.toFixed(1)}%)` : '-'}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {(activeSubTab === 'Analysis Tool' || activeSubTab === 'All Analysis' || activeSubTab === 'SL Tools') && (
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                            gap: '12px',
-                            marginBottom: '18px',
-                        }}
-                    >
-                        <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>EVEN / ODD RATIO</div>
-                            <div style={{ fontSize: '16px', fontWeight: 800, marginTop: '4px' }}>
-                                {analysis.evenPct}% / {analysis.oddPct}%
-                            </div>
-                        </div>
-                        <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>OVER / UNDER ({barrier})</div>
-                            <div style={{ fontSize: '16px', fontWeight: 800, marginTop: '4px' }}>
-                                {analysis.overPct}% / {analysis.underPct}%
-                            </div>
-                        </div>
-                        <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b' }}>LEAST FREQUENT DIGIT</div>
-                            <div style={{ fontSize: '16px', fontWeight: 800, color: '#ef4444', marginTop: '4px' }}>
-                                {analysis.lowest ? `${analysis.lowest.digit} (${analysis.lowest.pct.toFixed(1)}%)` : '-'}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {activeSubTab === 'Tick Analyser' && (
-                    <div
-                        style={{
-                            padding: '12px',
-                            borderRadius: '10px',
-                            backgroundColor: '#f8fafc',
-                            border: '1px solid #e2e8f0',
-                            marginBottom: '18px',
-                        }}
-                    >
-                        <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-                            Recent Ticks ({market.symbol})
-                        </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                            {analysis.recentTicks.map((t, idx) => (
-                                <span
-                                    key={`${t.epoch}-${idx}`}
-                                    style={{
-                                        padding: '5px 9px',
-                                        borderRadius: '6px',
-                                        backgroundColor: '#ffffff',
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: '12px',
-                                        fontWeight: 700,
-                                    }}
-                                >
-                                    {t.quote.toFixed(market.decimals)} → <strong>{t.lastDigit}</strong>
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* Bottom Bar: Risk Disclaimer, Run, Execution */}
+            {/* AI Banner when Launch AI or Wide Eye is toggled */}
+            {(launchAi || wideEye) && (
                 <div
                     style={{
+                        backgroundColor: '#eff6ff',
+                        border: '1px solid #93c5fd',
+                        borderRadius: '10px',
+                        padding: '12px 16px',
+                        marginBottom: '16px',
                         display: 'flex',
                         flexWrap: 'wrap',
-                        alignItems: 'center',
                         justifyContent: 'space-between',
+                        alignItems: 'center',
                         gap: '12px',
-                        padding: '12px 14px',
-                        borderRadius: '10px',
-                        backgroundColor: '#f8fafc',
-                        border: '1px solid #e2e8f0',
                     }}
                 >
-                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
-                        <button
-                            type='button'
-                            onClick={() => setShowDisclaimer(s => !s)}
-                            style={{
-                                padding: '8px 14px',
-                                borderRadius: '8px',
-                                border: 'none',
-                                backgroundColor: '#facc15',
-                                color: '#0f172a',
-                                fontWeight: 800,
-                                fontSize: '12px',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            Risk Disclaimer
-                        </button>
-
-                        <button
-                            type='button'
-                            onClick={() => setIsMonitoring(m => !m)}
-                            style={{
-                                padding: '8px 20px',
-                                borderRadius: '8px',
-                                border: 'none',
-                                backgroundColor: isMonitoring ? '#0d9488' : '#0284c7',
-                                color: '#ffffff',
-                                fontWeight: 800,
-                                fontSize: '12px',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            {isMonitoring ? 'Running' : 'Run'}
-                        </button>
-
-                        {onSendToBulkTrader && (
-                            <button
-                                type='button'
-                                onClick={() =>
-                                    onSendToBulkTrader({
-                                        symbol,
-                                        barrierDigit: analysis.lowest ? analysis.lowest.digit : barrier,
-                                        tradeType: 'Matches/Differs',
-                                    })
-                                }
-                                style={{
-                                    padding: '8px 14px',
-                                    borderRadius: '8px',
-                                    border: '1px solid #0284c7',
-                                    backgroundColor: '#ffffff',
-                                    color: '#0284c7',
-                                    fontWeight: 700,
-                                    fontSize: '12px',
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                Use in Bulk Trader
-                            </button>
-                        )}
+                    <div>
+                        <strong style={{ color: '#1d4ed8' }}>AI Digit Signal Scan:</strong>{' '}
+                        <span>
+                            Most frequent digit is <strong>{stats.maxDigit}</strong> (
+                            {stats.percentages[stats.maxDigit].toFixed(1)}%), least frequent is{' '}
+                            <strong>{stats.minDigit}</strong> ({stats.percentages[stats.minDigit].toFixed(1)}%).
+                            {stats.streakCount >= 3 && (
+                                <>
+                                    {' '}
+                                    Alert: <strong>{stats.streakCount} consecutive</strong>{' '}
+                                    {stats.streakType === 'under'
+                                        ? `digits ≤ ${overUnderBarrier} — watch for Over ${overUnderBarrier} reversal!`
+                                        : `digits > ${overUnderBarrier} — watch for Under ${overUnderBarrier} reversal!`}
+                                </>
+                            )}
+                        </span>
                     </div>
-
-                    <label
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            color: '#334155',
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <span>Execution {fastMode ? 'FAST' : 'NORMAL'}</span>
-                        <input
-                            type='checkbox'
-                            checked={fastMode}
-                            onChange={e => setFastMode(e.target.checked)}
-                        />
-                    </label>
                 </div>
+            )}
 
-                {showDisclaimer && (
+            {/* SUB-TAB 1: DCIRCLES & SUB-TAB 3: ANALYSIS TOOL & SUB-TAB 5: ALL ANALYSIS */}
+            {(activeSubTab === 'dcircles' || activeSubTab === 'analysis_tool' || activeSubTab === 'all_analysis') && (
+                <>
+                    {/* Last N Ticks Digit Distribution Circles */}
                     <div
                         style={{
-                            marginTop: '12px',
-                            padding: '10px 14px',
-                            borderRadius: '8px',
-                            backgroundColor: '#fef9c3',
-                            border: '1px solid #fde047',
-                            fontSize: '12px',
-                            color: '#713f12',
+                            backgroundColor: '#ffffff',
+                            borderRadius: '12px',
+                            padding: '20px',
+                            marginBottom: '16px',
+                            boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
                         }}
                     >
-                        Digit statistics reflect historical tick samples and do not guarantee future contract outcomes. Test strategies on a demo account first.
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                marginBottom: '18px',
+                            }}
+                        >
+                            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700 }}>
+                                Last {stats.total} ticks digit distribution
+                            </h3>
+                            <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                {stats.total}/{ticksWindow}
+                            </span>
+                        </div>
+
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(68px, 1fr))',
+                                gap: '12px',
+                                justifyItems: 'center',
+                            }}
+                        >
+                            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => {
+                                const isCurrent = stats.currentDigit === digit;
+                                const isMost = stats.maxDigit === digit && stats.total > 0;
+                                const isLeast = stats.minDigit === digit && stats.total > 0;
+
+                                let bg = '#f1f5f9';
+                                let textColor = '#0f172a';
+                                let border = '2px solid #cbd5e1';
+
+                                if (isCurrent) {
+                                    bg = '#0284c7';
+                                    textColor = '#ffffff';
+                                    border = '2px solid #0369a1';
+                                } else if (isMost) {
+                                    bg = '#16a34a';
+                                    textColor = '#ffffff';
+                                    border = '2px solid #15803d';
+                                } else if (isLeast) {
+                                    bg = '#ef4444';
+                                    textColor = '#ffffff';
+                                    border = '2px solid #dc2626';
+                                }
+
+                                return (
+                                    <div key={digit} style={{ textAlign: 'center' }}>
+                                        <div style={{ height: '14px', fontSize: '11px', color: '#0284c7', fontWeight: 800 }}>
+                                            {isCurrent ? '▼' : ''}
+                                        </div>
+                                        <div
+                                            title={`${stats.counts[digit]} of ${stats.total} ticks`}
+                                            style={{
+                                                width: '56px',
+                                                height: '56px',
+                                                borderRadius: '50%',
+                                                backgroundColor: bg,
+                                                color: textColor,
+                                                border,
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                boxShadow: isCurrent ? '0 0 0 4px rgba(2,132,199,0.2)' : 'none',
+                                                transition: 'all 0.2s ease',
+                                            }}
+                                        >
+                                            <span style={{ fontSize: '16px', fontWeight: 800, lineHeight: 1.1 }}>
+                                                {digit}
+                                            </span>
+                                            <span style={{ fontSize: '10px', fontWeight: 600, opacity: 0.9 }}>
+                                                {stats.percentages[digit].toFixed(1)}%
+                                            </span>
+                                        </div>
+                                        <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
+                                            {stats.counts[digit]}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'center',
+                                gap: '18px',
+                                marginTop: '16px',
+                                fontSize: '12px',
+                                color: '#64748b',
+                                flexWrap: 'wrap',
+                            }}
+                        >
+                            <span>
+                                <strong style={{ color: '#0284c7' }}>●</strong> current digit ({stats.currentDigit ?? '-'})
+                            </span>
+                            <span>
+                                <strong style={{ color: '#16a34a' }}>●</strong> most frequency ({stats.maxDigit})
+                            </span>
+                            <span>
+                                <strong style={{ color: '#ef4444' }}>●</strong> least frequency ({stats.minDigit})
+                            </span>
+                        </div>
                     </div>
-                )}
-            </section>
+
+                    {/* Recent E/O + Over/Under Card */}
+                    <div
+                        style={{
+                            backgroundColor: '#ffffff',
+                            borderRadius: '12px',
+                            padding: '20px',
+                            marginBottom: '16px',
+                            boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                        }}
+                    >
+                        <div style={{ marginBottom: '16px' }}>
+                            <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '10px' }}>Recent E/O</div>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {stats.recentEO.map((item, idx) => (
+                                    <span
+                                        key={idx}
+                                        style={{
+                                            width: '28px',
+                                            height: '28px',
+                                            borderRadius: '50%',
+                                            backgroundColor: item === 'E' ? '#16a34a' : '#ef4444',
+                                            color: '#ffffff',
+                                            fontWeight: 700,
+                                            fontSize: '12px',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                        }}
+                                    >
+                                        {item}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                            <label style={{ fontSize: '14px', fontWeight: 700 }}>Over/Under:</label>
+                            <select
+                                value={overUnderBarrier}
+                                onChange={e => setOverUnderBarrier(Number(e.target.value))}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    fontWeight: 700,
+                                    fontSize: '14px',
+                                }}
+                            >
+                                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
+                                    <option key={n} value={n}>
+                                        {n}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                                gap: '12px',
+                                marginBottom: '16px',
+                            }}
+                        >
+                            {/* Under */}
+                            <div
+                                style={{
+                                    padding: '12px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #e2e8f0',
+                                    textAlign: 'center',
+                                }}
+                            >
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                    Under ({'<'} {overUnderBarrier})
+                                </div>
+                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                                    {stats.underCount}{' '}
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                        ({stats.underPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
+                                    <div
+                                        style={{
+                                            width: `${stats.underPct}%`,
+                                            height: '100%',
+                                            backgroundColor: '#16a34a',
+                                            borderRadius: '4px',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Equal */}
+                            <div
+                                style={{
+                                    padding: '12px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #e2e8f0',
+                                    textAlign: 'center',
+                                }}
+                            >
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                    Equal (= {overUnderBarrier})
+                                </div>
+                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                                    {stats.equalCount}{' '}
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                        ({stats.equalPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
+                                    <div
+                                        style={{
+                                            width: `${stats.equalPct}%`,
+                                            height: '100%',
+                                            backgroundColor: '#0284c7',
+                                            borderRadius: '4px',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Over */}
+                            <div
+                                style={{
+                                    padding: '12px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #e2e8f0',
+                                    textAlign: 'center',
+                                }}
+                            >
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                    Over ({'>'} {overUnderBarrier})
+                                </div>
+                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                                    {stats.overCount}{' '}
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                        ({stats.overPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
+                                    <div
+                                        style={{
+                                            width: `${stats.overPct}%`,
+                                            height: '100%',
+                                            backgroundColor: '#ef4444',
+                                            borderRadius: '4px',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>
+                                Recent U / = / O
+                            </div>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {stats.recentUO.map((item, idx) => (
+                                    <span
+                                        key={idx}
+                                        style={{
+                                            width: '28px',
+                                            height: '28px',
+                                            borderRadius: '50%',
+                                            backgroundColor:
+                                                item === 'U' ? '#16a34a' : item === 'O' ? '#ef4444' : '#0284c7',
+                                            color: '#ffffff',
+                                            fontWeight: 700,
+                                            fontSize: '12px',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                        }}
+                                    >
+                                        {item}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Even / Odd Card */}
+                    <div
+                        style={{
+                            backgroundColor: '#ffffff',
+                            borderRadius: '12px',
+                            padding: '20px',
+                            marginBottom: '16px',
+                            boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                        }}
+                    >
+                        <h3 style={{ margin: '0 0 14px 0', fontSize: '15px', fontWeight: 700 }}>Even/Odd</h3>
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: '1fr 1fr',
+                                gap: '16px',
+                                textAlign: 'center',
+                            }}
+                        >
+                            <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                <div style={{ fontWeight: 700, fontSize: '14px' }}>Even</div>
+                                <div style={{ fontSize: '22px', fontWeight: 800, color: '#16a34a', margin: '6px 0' }}>
+                                    {stats.evenPct.toFixed(1)}%
+                                </div>
+                                <div style={{ fontSize: '12px', color: '#64748b' }}>{stats.evenCount} ticks</div>
+                            </div>
+                            <div style={{ padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                <div style={{ fontWeight: 700, fontSize: '14px' }}>Odd</div>
+                                <div style={{ fontSize: '22px', fontWeight: 800, color: '#ef4444', margin: '6px 0' }}>
+                                    {stats.oddPct.toFixed(1)}%
+                                </div>
+                                <div style={{ fontSize: '12px', color: '#64748b' }}>{stats.oddCount} ticks</div>
+                            </div>
+                        </div>
+                    </div>
+                </>
+            )}
+
+            {/* SUB-TAB 2: SIGNALS */}
+            {(activeSubTab === 'signals' || activeSubTab === 'all_analysis') && (
+                <div
+                    style={{
+                        backgroundColor: '#ffffff',
+                        borderRadius: '12px',
+                        padding: '20px',
+                        marginBottom: '16px',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                    }}
+                >
+                    <h3 style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 700 }}>
+                        Live Digit Signals ({selectedSymbol})
+                    </h3>
+                    <div style={{ display: 'grid', gap: '10px' }}>
+                        <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                            <strong>Over/Under Strategy Trigger (Barrier {overUnderBarrier}):</strong>{' '}
+                            {stats.streakCount >= 3 ? (
+                                <span style={{ color: '#16a34a', fontWeight: 700 }}>
+                                    READY — {stats.streakCount} consecutive{' '}
+                                    {stats.streakType === 'under'
+                                        ? `digits ≤ ${overUnderBarrier}. Wait for 1 winning digit > ${overUnderBarrier} confirmation.`
+                                        : `digits > ${overUnderBarrier}. Wait for 1 winning digit ≤ ${overUnderBarrier} confirmation.`}
+                                </span>
+                            ) : (
+                                <span style={{ color: '#64748b' }}>
+                                    Waiting for 3+ consecutive losing digits (Current streak: {stats.streakCount})
+                                </span>
+                            )}
+                        </div>
+                        <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                            <strong>Matches / Differs Bias:</strong> Highest digit is{' '}
+                            <strong>{stats.maxDigit}</strong> ({stats.percentages[stats.maxDigit].toFixed(1)}%) —
+                            Lowest digit is <strong>{stats.minDigit}</strong> (
+                            {stats.percentages[stats.minDigit].toFixed(1)}%)
+                        </div>
+                        <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                            <strong>Even / Odd Bias:</strong>{' '}
+                            {stats.evenPct > stats.oddPct
+                                ? `Even leading (${stats.evenPct.toFixed(1)}% vs ${stats.oddPct.toFixed(1)}%)`
+                                : `Odd leading (${stats.oddPct.toFixed(1)}% vs ${stats.evenPct.toFixed(1)}%)`}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* SUB-TAB 4: SL TOOLS */}
+            {(activeSubTab === 'sl_tools' || activeSubTab === 'all_analysis') && (
+                <div
+                    style={{
+                        backgroundColor: '#ffffff',
+                        borderRadius: '12px',
+                        padding: '20px',
+                        marginBottom: '16px',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                    }}
+                >
+                    <h3 style={{ margin: '0 0 14px 0', fontSize: '15px', fontWeight: 700 }}>
+                        Stop-Loss & Martingale Recovery Planner
+                    </h3>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                            gap: '12px',
+                            marginBottom: '16px',
+                        }}
+                    >
+                        <div>
+                            <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                                Base Stake ($)
+                            </label>
+                            <input
+                                type='number'
+                                step='0.1'
+                                min='0.35'
+                                value={stake}
+                                onChange={e => setStake(Math.max(0.35, Number(e.target.value) || 1))}
+                                style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                                Multiplier
+                            </label>
+                            <input
+                                type='number'
+                                step='0.1'
+                                min='1.1'
+                                value={martingaleMultiplier}
+                                onChange={e => setMartingaleMultiplier(Math.max(1.1, Number(e.target.value) || 2.1))}
+                                style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                                Max Loss Steps (Stop-Loss)
+                            </label>
+                            <input
+                                type='number'
+                                min='1'
+                                max='12'
+                                value={maxSteps}
+                                onChange={e => setMaxSteps(Math.min(12, Math.max(1, Number(e.target.value) || 5)))}
+                                style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+                            />
+                        </div>
+                    </div>
+
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                        <thead>
+                            <tr style={{ backgroundColor: '#f1f5f9', textAlign: 'left' }}>
+                                <th style={{ padding: '8px 12px' }}>Step</th>
+                                <th style={{ padding: '8px 12px' }}>Trade Stake ($)</th>
+                                <th style={{ padding: '8px 12px' }}>Total Risk / Stop-Loss ($)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {martingaleSchedule.map(row => (
+                                <tr key={row.step} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                    <td style={{ padding: '8px 12px', fontWeight: 600 }}>Step {row.step}</td>
+                                    <td style={{ padding: '8px 12px' }}>${row.stepStake.toFixed(2)}</td>
+                                    <td style={{ padding: '8px 12px', fontWeight: 700, color: '#dc2626' }}>
+                                        ${row.cumulative.toFixed(2)}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            {/* SUB-TAB 6: TICK ANALYSER */}
+            {(activeSubTab === 'tick_analyser' || activeSubTab === 'all_analysis') && (
+                <div
+                    style={{
+                        backgroundColor: '#ffffff',
+                        borderRadius: '12px',
+                        padding: '20px',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                    }}
+                >
+                    <h3 style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 700 }}>
+                        Last 15 Digits Tape (Oldest → Latest)
+                    </h3>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {stats.recentDigits.map((d, i) => (
+                            <div
+                                key={i}
+                                style={{
+                                    width: '36px',
+                                    height: '36px',
+                                    borderRadius: '8px',
+                                    backgroundColor: i === stats.recentDigits.length - 1 ? '#0284c7' : '#f1f5f9',
+                                    color: i === stats.recentDigits.length - 1 ? '#ffffff' : '#0f172a',
+                                    fontWeight: 800,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    border: '1px solid #cbd5e1',
+                                }}
+                            >
+                                {d}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
