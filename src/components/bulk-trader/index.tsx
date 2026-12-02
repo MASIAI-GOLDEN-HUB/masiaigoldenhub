@@ -32,7 +32,10 @@ const TRADE_TYPES: TradeType[] = ['Even/Odd', 'Over/Under', 'Matches/Differs', '
 const resolveAppId = (): string => {
     try {
         const win = window as unknown as Record<string, unknown>;
+        const env = (import.meta as unknown as { env?: Record<string, string> })?.env;
         const candidates = [
+            env?.VITE_DERIV_APP_ID,
+            env?.NEXT_PUBLIC_DERIV_APP_ID,
             win.__DERIV_APP_ID__,
             win.app_id,
             new URLSearchParams(window.location.search).get('app_id'),
@@ -113,9 +116,19 @@ const BulkTrader: React.FC = () => {
         [symbol]
     );
 
+    // Ensure root and parent layout containers allow vertical scrolling
     useEffect(() => {
         document.documentElement.style.overflowY = 'auto';
+        document.documentElement.style.height = 'auto';
         document.body.style.overflowY = 'auto';
+        document.body.style.height = 'auto';
+
+        const rootEl = document.getElementById('root') || document.getElementById('app');
+        if (rootEl) {
+            rootEl.style.overflowY = 'auto';
+            rootEl.style.height = 'auto';
+            rootEl.style.minHeight = '100vh';
+        }
     }, []);
 
     // Live Deriv WebSocket tick history + real-time tick stream with auto-reconnect
@@ -382,11 +395,12 @@ const BulkTrader: React.FC = () => {
             style={{
                 maxWidth: '1160px',
                 margin: '0 auto',
-                padding: '20px 20px 110px',
+                padding: '20px 20px 140px',
                 fontFamily: 'inherit',
                 color: '#0f172a',
                 backgroundColor: '#f8fafc',
                 borderRadius: '12px',
+                overflowY: 'auto',
             }}
         >
             {/* Top Controls: MARKET & TRADE TYPE */}
@@ -818,16 +832,15 @@ const BulkTrader: React.FC = () => {
                 <div
                     style={{
                         marginTop: '14px',
-                        padding: '12px 16px',
+                        padding: '12px 14px',
                         borderRadius: '8px',
                         backgroundColor: '#fef9c3',
                         border: '1px solid #fde047',
-                        fontSize: '13px',
+                        fontSize: '12px',
                         color: '#713f12',
                     }}
                 >
-                    Trading synthetic indices and bulk contracts involves high risk. Test on a Demo account first and
-                    keep risk per trade controlled.
+                    Trading synthetic indices and contracts carries financial risk. Always test strategies on a demo account before trading live funds.
                 </div>
             )}
 
@@ -835,25 +848,24 @@ const BulkTrader: React.FC = () => {
                 <div
                     style={{
                         marginTop: '16px',
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#ffffff',
+                        padding: '12px',
+                        borderRadius: '10px',
+                        backgroundColor: '#0f172a',
+                        color: '#f8fafc',
+                        fontSize: '12px',
                         maxHeight: '220px',
                         overflowY: 'auto',
-                        fontSize: '12.5px',
                     }}
                 >
-                    {logs.map(entry => (
+                    {logs.map(item => (
                         <div
-                            key={entry.id}
+                            key={item.id}
                             style={{
                                 padding: '4px 0',
-                                color: entry.status === 'SUCCESS' ? '#15803d' : '#b91c1c',
-                                fontWeight: 600,
+                                color: item.status === 'SUCCESS' ? '#4ade80' : '#f87171',
                             }}
                         >
-                            {entry.message}
+                            [{item.status}] {item.message}
                         </div>
                     ))}
                 </div>
