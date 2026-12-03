@@ -26,7 +26,7 @@ const DEFAULT_SYMBOLS: SymbolOption[] = [
     { symbol: 'JD100', display_name: 'Jump 100 Index' },
 ];
 
-const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=1089';
+const WS_URL = 'wss://api.derivws.com/trading/v1/options/ws/public';
 
 function extractLastDigit(price: number, pipSize: number): number {
     const fixed = price.toFixed(pipSize);
@@ -83,13 +83,18 @@ const AnalysisTool: React.FC = () => {
             try {
                 const data = JSON.parse(event.data);
                 if (data.error) {
-                    setStatus('error');
+                    // A failed symbol list must not kill the tick stream; only ticks errors matter.
+                    if (data.echo_req?.ticks_history) setStatus('error');
                     return;
                 }
                 if (data.msg_type === 'active_symbols' && Array.isArray(data.active_symbols)) {
                     const synthetics = data.active_symbols
-                        .filter((s: any) => s.market === 'synthetic_index' && s.exchange_is_open)
-                        .map((s: any) => ({ symbol: s.symbol, display_name: s.display_name }));
+                        .filter((s: any) => s.market === 'synthetic_index' && (s.exchange_is_open ?? true))
+                        .map((s: any) => ({
+                            symbol: s.underlying_symbol ?? s.symbol,
+                            display_name: s.underlying_symbol_name ?? s.display_name ?? s.underlying_symbol ?? s.symbol,
+                        }))
+                        .filter((s: any) => s.symbol);
                     if (synthetics.length > 0) {
                         setSymbols(synthetics);
                     }
