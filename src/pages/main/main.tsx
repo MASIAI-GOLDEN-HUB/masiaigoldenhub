@@ -42,6 +42,7 @@ import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
 import RunStrategy from '../dashboard/run-strategy';
+import TabScroll from '@/components/tab-scroll';
 import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
@@ -478,9 +479,9 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-trading-bots'
                             >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading bots...')} />}>
+                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading bots...')} />}>
                                     <TradingBots onLoaded={() => handleTabChange(DBOT_TABS.BOT_BUILDER)} />
-                                </Suspense>
+                                </Suspense></TabScroll>
                             </div>
                             <div
                                 label={
@@ -495,9 +496,9 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-bulk-trader'
                             >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading bulk trader...')} />}>
+                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading bulk trader...')} />}>
                                     <BulkTrader />
-                                </Suspense>
+                                </Suspense></TabScroll>
                             </div>
                             <div
                                 label={
@@ -512,11 +513,11 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-analysis-tool'
                             >
-                                <Suspense
+                                <TabScroll><Suspense
                                     fallback={<ChunkLoader message={localize('Please wait, loading analysis tool...')} />}
                                 >
                                     <AnalysisTool />
-                                </Suspense>
+                                </Suspense></TabScroll>
                             </div>
                             <div
                                 label={
@@ -531,9 +532,9 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-trading-view'
                             >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading TradingView...')} />}>
+                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading TradingView...')} />}>
                                     <TradingViewTab symbol='1HZ75V' theme='dark' />
-                                </Suspense>
+                                </Suspense></TabScroll>
                             </div>
                             <div
                                 label={
@@ -548,9 +549,9 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-pro-ai'
                             >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading Pro AI...')} />}>
+                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading Pro AI...')} />}>
                                     <ProAITab />
-                                </Suspense>
+                                </Suspense></TabScroll>
                             </div>
                             <div
                                 label={
@@ -565,9 +566,9 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-manual-trader'
                             >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading Manual Trader...')} />}>
+                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading Manual Trader...')} />}>
                                     <ManualTraderTab />
-                                </Suspense>
+                                </Suspense></TabScroll>
                             </div>
                             <div
                                 label={
@@ -582,9 +583,9 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-ai-scanner'
                             >
-                                <Suspense fallback={<ChunkLoader message={localize('Please wait, loading AI Scanner...')} />}>
+                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading AI Scanner...')} />}>
                                     <AIScannerTab />
-                                </Suspense>
+                                </Suspense></TabScroll>
                             </div>
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}

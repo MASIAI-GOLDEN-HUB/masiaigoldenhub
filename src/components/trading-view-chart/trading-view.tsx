@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import LiveChart from '@/components/trading-view';
 
 interface TradingViewComponentProps {
     symbol?: string;
@@ -10,6 +11,7 @@ const TradingViewComponent = ({
     theme = 'dark',
 }: TradingViewComponentProps) => {
     const [active_symbol, setActiveSymbol] = useState(symbol);
+    const [view, setView] = useState<'deriv' | 'live'>('live');
 
     useEffect(() => {
         setActiveSymbol(symbol);
@@ -45,7 +47,26 @@ const TradingViewComponent = ({
                 <span style={{ fontWeight: 600, color: '#fbbf24' }}>
                     Deriv TradingView — {active_symbol}
                 </span>
-                <select
+                <span style={{ display: 'flex', gap: 6 }}>
+                    {(['live', 'deriv'] as const).map(v => (
+                        <button
+                            key={v}
+                            onClick={() => setView(v)}
+                            style={{
+                                padding: '4px 10px',
+                                borderRadius: 6,
+                                border: '1px solid #475569',
+                                cursor: 'pointer',
+                                fontSize: 12,
+                                backgroundColor: view === v ? '#0284c7' : '#1e293b',
+                                color: '#f8fafc',
+                            }}
+                        >
+                            {v === 'live' ? 'Live Chart' : 'Deriv Chart'}
+                        </button>
+                    ))}
+                </span>
+                {view === 'deriv' && <select
                     aria-label="Select chart instrument"
                     value={active_symbol}
                     onChange={(e) => setActiveSymbol(e.target.value)}
@@ -63,8 +84,11 @@ const TradingViewComponent = ({
                     <option value="R_100">Volatility 100 Index</option>
                     <option value="frxEURUSD">EUR/USD</option>
                     <option value="frxXAUUSD">Gold / USD</option>
-                </select>
+                </select>}
             </div>
+            {view === 'live' ? (
+                <LiveChart />
+            ) : (
             <iframe
                 id="trading-view-iframe"
                 title={`Deriv Chart ${active_symbol}`}
@@ -79,6 +103,7 @@ const TradingViewComponent = ({
                 }}
                 allowFullScreen
             />
+            )}
         </div>
     );
 };
