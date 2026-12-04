@@ -1,0 +1,221 @@
+:root {
+  --masiai-gold: #f59e0b;
+  --masiai-navy: #07132a;
+  --masiai-navy-card: #0b1c3d;
+  --masiai-border: #1e3a6e;
+}
+
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Header + Brand Logo + Scrollable Navigation Tabs */
+.masiai-top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  max-width: 100%;
+}
+
+.masiai-brand-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.masiai-brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--masiai-gold);
+  flex-shrink: 0;
+}
+
+.masiai-brand-title {
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+/* Scrollable Top Navigation Strip (Dashboard, Bot Builder, Charts, Tutorials, Trading Bots, Bulk Trader, Analysis Tool, etc.) */
+.masiai-nav-tabs,
+.app-header__tabs,
+[class*='nav-tabs'],
+[class*='tab-list'] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding: 6px 10px;
+  background: #07132a;
+}
+
+.masiai-nav-tabs::-webkit-scrollbar,
+.app-header__tabs::-webkit-scrollbar {
+  height: 4px;
+}
+
+.masiai-nav-tabs::-webkit-scrollbar-thumb,
+.app-header__tabs::-webkit-scrollbar-thumb {
+  background: rgba(245, 158, 11, 0.55);
+  border-radius: 999px;
+}
+
+.masiai-nav-tabs > *,
+.app-header__tabs > * {
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+}
+
+.masiai-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.masiai-tab-btn.is-active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+/* Non-overlapping Run / Execution Strip */
+.masiai-execution-strip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 8px 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  position: relative;
+  z-index: 5;
+}
+
+/* Analysis Tool & Manual Trader Digit Grid: 10 cols desktop, 5 cols (0-4 / 5-9) mobile */
+.masiai-digits-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  padding: 4px;
+}
+
+@media (max-width: 768px) {
+  .masiai-digits-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 6px;
+  }
+
+  .masiai-digit-circle {
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 0.85rem !important;
+  }
+}
+
+.masiai-digit-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.masiai-digit-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.masiai-digit-circle.is-high {
+  border-color: #10b981;
+  color: #047857;
+}
+
+.masiai-digit-circle.is-low {
+  border-color: #ef4444;
+  color: #b91c1c;
+}
+
+.masiai-digit-circle.is-second-low {
+  border-color: #f59e0b;
+}
+
+.masiai-digit-circle.is-selected {
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35);
+  transform: translateY(-2px);
+}
+
+/* Trading Bots Responsive Multi-Column Grid */
+.masiai-bots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Floating AI Scanner Button */
+.masiai-floating-ai-btn {
+  position: fixed;
+  left: 16px;
+  bottom: 20px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--masiai-gold);
+  background: var(--masiai-navy);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
+}
