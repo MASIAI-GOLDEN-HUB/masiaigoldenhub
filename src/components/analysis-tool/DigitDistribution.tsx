@@ -1,0 +1,54 @@
+import React from 'react';
+
+interface DigitDistributionProps {
+  counts: number[];
+  lastDigit: number;
+  selectedDigit?: number;
+  onSelectDigit?: (digit: number) => void;
+}
+
+export const DigitDistribution: React.FC<DigitDistributionProps> = ({
+  counts,
+  lastDigit,
+  selectedDigit,
+  onSelectDigit,
+}) => {
+  const safeCounts = counts.length === 10 ? counts : Array(10).fill(100);
+  const total = safeCounts.reduce((a, b) => a + b, 0) || 1;
+  const sorted = [...safeCounts].sort((a, b) => a - b);
+  const minVal = sorted[0];
+  const secondMinVal = sorted[1];
+  const maxVal = sorted[sorted.length - 1];
+
+  return (
+    <div style={{ width: '100%', maxWidth: '100%', padding: '8px 4px' }}>
+      <div className="masiai-digits-grid">
+        {safeCounts.map((count, digit) => {
+          const pct = ((count / total) * 100).toFixed(1);
+          const classes = [
+            'masiai-digit-circle',
+            count === maxVal ? 'is-high' : '',
+            count === minVal ? 'is-low' : '',
+            count === secondMinVal && count !== minVal ? 'is-second-low' : '',
+            selectedDigit === digit ? 'is-selected' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+          return (
+            <div key={digit} className="masiai-digit-cell">
+              <div style={{ height: 14, fontSize: 10, color: '#2563eb' }}>
+                {lastDigit === digit ? '▼' : ''}
+              </div>
+              <button type="button" className={classes} onClick={() => onSelectDigit?.(digit)}>
+                <span>{digit}</span>
+                <span style={{ fontSize: 10, fontWeight: 600 }}>{pct}%</span>
+              </button>
+              <span style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{count}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
