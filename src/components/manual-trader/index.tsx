@@ -1,16 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { executeTradeViaNormalBot } from '../../services/masiaiBotExecutionBridge';
+
+export interface MasiaiScannerSignal {
+  symbol: string;
+  contractType: 'DIGITOVER' | 'DIGITUNDER' | 'DIGITMATCH' | 'DIGITDIFF';
+  barrier: number;
+  stake?: number;
+  ticks?: number;
+  autoExecute?: boolean;
+  confidence?: number;
+}
 
 export const ManualTrader: React.FC = () => {
   const [symbol, setSymbol] = useState('1HZ100V');
   const [contractType, setContractType] = useState<'DIGITOVER' | 'DIGITUNDER' | 'DIGITMATCH' | 'DIGITDIFF'>('DIGITOVER');
-  const [selectedDigit, setSelectedDigit] = useState<number>(7);
+  const [selectedDigit, setSelectedDigit] = useState<number>(4);
   const [stake, setStake] = useState<number>(10);
   const [ticks, setTicks] = useState<number>(1);
   const [lastPrice, setLastPrice] = useState<string>('2321.77');
   const [digitCounts, setDigitCounts] = useState<number[]>([91, 100, 85, 99, 96, 103, 97, 121, 96, 112]);
   const [status, setStatus] = useState<string>('Ready to execute manual trade via bot section.');
   const [busy, setBusy] = useState<boolean>(false);
+  const [scannerSync, setScannerSync] = useState<boolean>(true);
+
+  const rollingDigitsRef = useRef<number[]>([]);
+  const lastAutoTriggerRef = useRef<number>(0);
 
   useEffect(() => {
     const ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
@@ -22,10 +36,13 @@ export const ManualTrader: React.FC = () => {
       const data = JSON.parse(event.data);
       if (data.msg_type === 'history' && Array.isArray(data.history?.prices)) {
         const counts = Array(10).fill(0);
+        const digits: number[] = [];
         (data.history.prices as number[]).forEach((p) => {
           const d = Number(Number(p).toFixed(2).slice(-1));
           counts[d] += 1;
+          digits.push(d);
         });
+        rollingDigitsRef.current = digits.slice(-1000);
         setDigitCounts(counts);
       } else if (data.msg_type === 'tick' && data.tick) {
         const priceStr = Number(data.tick.quote).toFixed(2);
@@ -33,6 +50,11 @@ export const ManualTrader: React.FC = () => {
         setLastPrice(priceStr);
         setDigitCounts((prev) => {
           const next = [...prev];
+          if (rollingDigitsRef.current.length >= 1000) {
+            const oldest = rollingDigitsRef.current.shift();
+            if (oldest !== undefined && next[oldest] > 0) next[oldest] -= 1;
+          }
+          rollingDigitsRef.current.push(d);
           next[d] = (next[d] || 0) + 1;
           return next;
         });
@@ -41,26 +63,81 @@ export const ManualTrader: React.FC = () => {
     return () => ws.close();
   }, [symbol]);
 
+  const runTrade = async (params: {
+    targetSymbol: string;
+    targetContract: 'DIGITOVER' | 'DIGITUNDER' | 'DIGITMATCH' | 'DIGITDIFF';
+    targetDigit: number;
+    targetStake: number;
+    targetTicks: number;
+    origin: string;
+  }) => {
+    if (busy) return;
+    setBusy(true);
+    setStatus(`Routing ${params.targetContract} (${params.targetDigit}) on ${params.targetSymbol} through bot runner...`);
+    try {
+      const res = await executeTradeViaNormalBot({
+        source: params.origin,
+        symbol: params.targetSymbol,
+        contractType: params.targetContract,
+        barrier: params.targetDigit,
+        stake: params.targetStake,
+        duration: params.targetTicks,
+        durationUnit: 't',
+      });
+      setStatus(res.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const onScannerSignal = (e: Event) => {
+      if (!scannerSync) return;
+      const sig = (e as CustomEvent<MasiaiScannerSignal>).detail;
+      if (!sig) return;
+
+      setSymbol(sig.symbol);
+      setContractType(sig.contractType);
+      setSelectedDigit(sig.barrier);
+      const nextStake = sig.stake ?? stake;
+      const nextTicks = sig.ticks ?? ticks;
+      if (sig.stake) setStake(sig.stake);
+      if (sig.ticks) setTicks(sig.ticks);
+
+      const now = Date.now();
+      if (sig.autoExecute && !busy && now - lastAutoTriggerRef.current > 3000) {
+        lastAutoTriggerRef.current = now;
+        runTrade({
+          targetSymbol: sig.symbol,
+          targetContract: sig.contractType,
+          targetDigit: sig.barrier,
+          targetStake: nextStake,
+          targetTicks: nextTicks,
+          origin: 'ai_scanner_manual_bridge',
+        });
+      } else {
+        setStatus(`AI Scanner armed: ${sig.symbol} ${sig.contractType} (${sig.barrier})`);
+      }
+    };
+
+    window.addEventListener('masiai:scanner-signal', onScannerSignal);
+    return () => window.removeEventListener('masiai:scanner-signal', onScannerSignal);
+  }, [scannerSync, busy, stake, ticks]);
+
   const totalTicks = digitCounts.reduce((a, b) => a + b, 0) || 1000;
   const maxVal = Math.max(...digitCounts);
   const minVal = Math.min(...digitCounts);
   const currentLastDigit = Number(lastPrice.slice(-1));
 
-  const handleTakeTrade = async () => {
-    setBusy(true);
-    setStatus(`Routing ${contractType} (${selectedDigit}) on ${symbol} through bot runner...`);
-    const res = await executeTradeViaNormalBot({
-      source: 'manual_trader',
-      symbol,
-      contractType,
-      barrier: selectedDigit,
-      stake,
-      duration: ticks,
-      durationUnit: 't',
+  const handleTakeTrade = () =>
+    runTrade({
+      targetSymbol: symbol,
+      targetContract: contractType,
+      targetDigit: selectedDigit,
+      targetStake: stake,
+      targetTicks: ticks,
+      origin: 'manual_trader',
     });
-    setStatus(res.message);
-    setBusy(false);
-  };
 
   return (
     <div style={{ padding: 16, maxWidth: '100%' }}>
@@ -79,7 +156,15 @@ export const ManualTrader: React.FC = () => {
             </select>
           </div>
 
-          <div className="masiai-digits-grid" style={{ marginTop: 14 }}>
+          <div
+            className="masiai-digits-grid"
+            style={{
+              marginTop: 14,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+              gap: 8,
+            }}
+          >
             {digitCounts.map((count, digit) => {
               const pct = ((count / totalTicks) * 100).toFixed(1);
               const classes = [
@@ -92,10 +177,25 @@ export const ManualTrader: React.FC = () => {
                 .join(' ');
 
               return (
-                <div key={digit} className="masiai-digit-cell">
+                <div key={digit} className="masiai-digit-cell" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                   {currentLastDigit === digit && <span style={{ fontSize: 10, color: '#2563eb' }}>▼</span>}
-                  <button type="button" className={classes} onClick={() => setSelectedDigit(digit)}>
-                    <span>{digit}</span>
+                  <button
+                    type="button"
+                    className={classes}
+                    onClick={() => setSelectedDigit(digit)}
+                    style={{
+                      width: '100%',
+                      padding: '8px 4px',
+                      borderRadius: 10,
+                      border: selectedDigit === digit ? '2px solid #0d9488' : '1px solid #cbd5e1',
+                      background: selectedDigit === digit ? '#ccfbf1' : '#f8fafc',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ fontWeight: 800 }}>{digit}</span>
                     <span style={{ fontSize: 10, fontWeight: 600 }}>{pct}%</span>
                   </button>
                 </div>
@@ -106,7 +206,13 @@ export const ManualTrader: React.FC = () => {
         </div>
 
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 10 }}>Bot Trade Execution</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontWeight: 700 }}>Bot Trade Execution</span>
+            <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+              <input type="checkbox" checked={scannerSync} onChange={(e) => setScannerSync(e.target.checked)} />
+              AI Scanner Sync
+            </label>
+          </div>
           <label style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
             Trade Type
             <select
