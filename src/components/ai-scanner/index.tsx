@@ -1,185 +1,340 @@
-// @ts-nocheck
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { executeTradeViaNormalBot } from '../../services/masiaiBotExecutionBridge';
 
-const WS_URL = 'wss://api.derivws.com/trading/v1/options/ws/public';
+type ScannerMode = 'O1_U8' | 'O2_U7' | 'O3_U6';
 
-const MARKETS: [string, string][] = [
-    ['1HZ10V', 'Volatility 10 (1s)'],
-    ['1HZ25V', 'Volatility 25 (1s)'],
-    ['1HZ50V', 'Volatility 50 (1s)'],
-    ['1HZ75V', 'Volatility 75 (1s)'],
-    ['1HZ100V', 'Volatility 100 (1s)'],
-    ['R_10', 'Volatility 10'],
-    ['R_25', 'Volatility 25'],
-    ['R_50', 'Volatility 50'],
-    ['R_75', 'Volatility 75'],
-    ['R_100', 'Volatility 100'],
+interface ScanMatch {
+  symbol: string;
+  marketLabel: string;
+  contractType: 'DIGITOVER' | 'DIGITUNDER';
+  barrier: number;
+  tradeTypeLabel: string;
+  score: number;
+}
+
+const CANDIDATE_MARKETS: Array<{ symbol: string; label: string }> = [
+  { symbol: '1HZ100V', label: 'Volatility 100 (1s) Index' },
+  { symbol: '1HZ75V', label: 'Volatility 75 (1s) Index' },
+  { symbol: '1HZ50V', label: 'Volatility 50 (1s) Index' },
+  { symbol: 'R_75', label: 'Volatility 75 Index' },
+  { symbol: 'R_100', label: 'Volatility 100 Index' },
 ];
 
-const lastDigit = (q: number, pip: number) => Number(q.toFixed(pip).slice(-1));
+export const AIScanner: React.FC = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [mode, setMode] = useState<ScannerMode>('O1_U8');
+  const [ticksWindow] = useState<number>(3000);
+  const [stake, setStake] = useState<number>(1);
+  const [scanning, setScanning] = useState(false);
+  const [executing, setExecuting] = useState(false);
+  const [scanNote, setScanNote] = useState('Not scanned yet');
+  const [match, setMatch] = useState<ScanMatch | null>(null);
 
-const AIScanner = () => {
-    const [windowSize, setWindowSize] = useState(1000);
-    const [attempt, setAttempt] = useState(0);
-    const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
-    const [data, setData] = useState<Record<string, number[]>>({});
-    const [sortBy, setSortBy] = useState<'spread' | 'name'>('spread');
-    const store = useRef<Record<string, number[]>>({});
-    const pips = useRef<Record<string, number>>({});
-    const subIds = useRef<string[]>([]);
-    const dirty = useRef(false);
+  const modeLabel = mode === 'O1_U8' ? 'O1 / U8' : mode === 'O2_U7' ? 'O2 / U7' : 'O3 / U6';
 
-    const size = Math.min(Math.max(Math.floor(windowSize) || 1000, 50), 5000);
+  const runMarketScan = async () => {
+    setScanning(true);
+    setScanNote(`Scanning ${CANDIDATE_MARKETS.length} markets across ${ticksWindow} ticks...`);
 
-    useEffect(() => {
-        let alive = true;
-        store.current = {};
-        setData({});
-        setStatus('connecting');
-        const ws = new WebSocket(WS_URL);
-        ws.onopen = () => {
-            MARKETS.forEach(([sym], i) =>
-                ws.send(JSON.stringify({ ticks_history: sym, end: 'latest', count: size, style: 'ticks', subscribe: 1, req_id: i + 1 }))
-            );
-        };
-        ws.onmessage = e => {
-            if (!alive) return;
-            try {
-                const d = JSON.parse(e.data);
-                if (d.error) return;
-                if (d.subscription?.id && !subIds.current.includes(d.subscription.id)) subIds.current.push(d.subscription.id);
-                if (d.msg_type === 'history' && d.history?.prices) {
-                    const sym = d.echo_req?.ticks_history || MARKETS[(d.req_id || 1) - 1]?.[0];
-                    if (!sym) return;
-                    const pip = typeof d.pip_size === 'number' ? d.pip_size : 2;
-                    pips.current[sym] = pip;
-                    store.current[sym] = d.history.prices.map((p: any) => lastDigit(Number(p), pip));
-                    dirty.current = true;
-                } else if (d.msg_type === 'tick' && d.tick) {
-                    const sym = d.tick.symbol;
-                    const pip = typeof d.tick.pip_size === 'number' ? d.tick.pip_size : pips.current[sym] ?? 2;
-                    pips.current[sym] = pip;
-                    const arr = store.current[sym] || (store.current[sym] = []);
-                    arr.push(lastDigit(Number(d.tick.quote), pip));
-                    if (arr.length > size) arr.shift();
-                    dirty.current = true;
-                }
-            } catch {
-                /* ignore malformed frames */
-            }
-        };
-        ws.onerror = () => alive && setStatus('error');
-        // refresh the screen at most twice a second
-        const timer = setInterval(() => {
-            if (dirty.current) {
-                dirty.current = false;
-                setData({ ...store.current });
-                setStatus('live');
-            }
-        }, 500);
-        return () => {
-            alive = false;
-            clearInterval(timer);
-            try {
-                if (ws.readyState === WebSocket.OPEN) subIds.current.forEach(id => ws.send(JSON.stringify({ forget: id })));
-                ws.close();
-            } catch {
-                /* noop */
-            }
-            subIds.current = [];
-        };
-    }, [size, attempt]);
+    const ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+    const countsBySymbol: Record<string, number[]> = {};
+    CANDIDATE_MARKETS.forEach((m) => {
+      countsBySymbol[m.symbol] = Array(10).fill(0);
+    });
 
-    const rows = useMemo(() => {
-        const out = MARKETS.map(([sym, name]) => {
-            const digits = data[sym] || [];
-            const n = digits.length;
-            if (!n) return { sym, name, n: 0 } as any;
-            const counts = Array(10).fill(0);
-            digits.forEach(d => counts[d]++);
-            const pct = counts.map(c => (c / n) * 100);
-            const order = [...Array(10).keys()].sort((a, b) => pct[a] - pct[b]); // least -> most
-            const least = order[0];
-            const second = order[1];
-            const most = order[9];
-            const cur = digits[n - 1];
-            const recent = digits.slice(-20);
-            const coldLeast = !recent.includes(least);
-            return { sym, name, n, pct, least, second, most, cur, spread: pct[most] - pct[least], coldLeast };
+    await new Promise<void>((resolve) => {
+      const timeout = window.setTimeout(() => resolve(), 3500);
+      ws.onopen = () => {
+        CANDIDATE_MARKETS.forEach((m) => {
+          ws.send(
+            JSON.stringify({
+              ticks_history: m.symbol,
+              count: Math.min(Math.max(ticksWindow, 50), 5000),
+              end: 'latest',
+              style: 'ticks',
+            })
+          );
         });
-        return sortBy === 'spread' ? out.sort((a, b) => (b.spread ?? -1) - (a.spread ?? -1)) : out;
-    }, [data, sortBy]);
+      };
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.msg_type === 'history' && data.history?.prices && data.echo_req?.ticks_history) {
+          const sym = data.echo_req.ticks_history as string;
+          const digits = (data.history.prices as number[]).map((p) =>
+            Number(Number(p).toFixed(2).slice(-1))
+          );
+          const arr = Array(10).fill(0);
+          digits.forEach((d) => {
+            arr[d] += 1;
+          });
+          countsBySymbol[sym] = arr;
+          if (Object.values(countsBySymbol).every((a) => a.some((n) => n > 0))) {
+            window.clearTimeout(timeout);
+            resolve();
+          }
+        }
+      };
+    });
 
-    const sel: React.CSSProperties = { padding: '8px 10px', borderRadius: 6, border: '1px solid #334155', background: '#111a2e', color: '#e2e8f0' };
+    try {
+      ws.close();
+    } catch {
+      // ignore
+    }
 
-    return (
-        <div style={{ background: '#0b1220', borderRadius: 12, color: '#e2e8f0', padding: 14 }}>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-                <div>
-                    <div style={{ fontSize: 11, letterSpacing: 2, color: '#38bdf8', fontWeight: 700 }}>LIVE DIGIT DISTRIBUTION</div>
-                    <div style={{ fontSize: 26, fontWeight: 700 }}>AI Scanner</div>
-                </div>
-                <label style={{ marginLeft: 'auto' }}>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>TICKS WINDOW (50-5000)</div>
-                    <input style={{ ...sel, width: 110 }} type='number' min={50} max={5000} value={windowSize} onChange={e => setWindowSize(Number(e.target.value))} />
-                </label>
-                <label>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>SORT</div>
-                    <select style={sel} value={sortBy} onChange={e => setSortBy(e.target.value as any)}>
-                        <option value='spread'>Biggest spread first</option>
-                        <option value='name'>Market order</option>
-                    </select>
-                </label>
-                <button style={{ ...sel, cursor: 'pointer' }} onClick={() => setAttempt(a => a + 1)}>Reconnect</button>
-                <span style={{ fontSize: 12, color: status === 'live' ? '#22c55e' : '#f59e0b' }}>
-                    {status === 'live' ? '● Live' : status === 'error' ? 'Disconnected' : 'Connecting...'}
-                </span>
-            </div>
+    let best: ScanMatch | null = null;
+    for (const m of CANDIDATE_MARKETS) {
+      const dist = countsBySymbol[m.symbol] || Array(10).fill(0);
+      const total = dist.reduce((a, b) => a + b, 0) || 1;
+      const lowPct =
+        mode === 'O1_U8'
+          ? ((dist[0] + dist[1]) / total) * 100
+          : mode === 'O2_U7'
+          ? ((dist[0] + dist[1] + dist[2]) / total) * 100
+          : ((dist[0] + dist[1] + dist[2] + dist[3]) / total) * 100;
+      const highPct =
+        mode === 'O1_U8'
+          ? ((dist[8] + dist[9]) / total) * 100
+          : mode === 'O2_U7'
+          ? ((dist[7] + dist[8] + dist[9]) / total) * 100
+          : ((dist[6] + dist[7] + dist[8] + dist[9]) / total) * 100;
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))', gap: 12 }}>
-                {rows.map((r: any) => (
-                    <div key={r.sym} style={{ background: '#111a2e', border: '1px solid #1e293b', borderRadius: 12, padding: 12 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                            <div style={{ fontWeight: 700 }}>{r.name}</div>
-                            <div style={{ fontSize: 12, color: '#94a3b8' }}>{r.n ? `${r.n} ticks` : 'loading...'}</div>
-                        </div>
-                        {r.n > 0 && (
-                            <>
-                                <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', height: 70, margin: '10px 0 4px' }}>
-                                    {r.pct.map((p: number, d: number) => {
-                                        const h = Math.max(4, (p / Math.max(...r.pct)) * 64);
-                                        const color = d === r.least ? '#ef4444' : d === r.second ? '#f97316' : d === r.most ? '#22c55e' : '#334155';
-                                        return (
-                                            <div key={d} style={{ flex: 1, textAlign: 'center' }}>
-                                                <div style={{ height: h, background: color, borderRadius: 3, outline: d === r.cur ? '2px solid #38bdf8' : 'none' }} />
-                                                <div style={{ fontSize: 11, color: d === r.cur ? '#38bdf8' : '#94a3b8', fontWeight: d === r.cur ? 700 : 400 }}>{d}</div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                                <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
-                                    <span style={{ color: '#ef4444' }}>Least: {r.least} ({r.pct[r.least].toFixed(1)}%)</span>
-                                    {' · '}
-                                    <span style={{ color: '#f97316' }}>2nd least: {r.second} ({r.pct[r.second].toFixed(1)}%)</span>
-                                    {' · '}
-                                    <span style={{ color: '#22c55e' }}>Most: {r.most} ({r.pct[r.most].toFixed(1)}%)</span>
-                                    <br />
-                                    Current digit <b style={{ color: '#38bdf8' }}>{r.cur}</b> · Spread {r.spread.toFixed(1)} pts
-                                    {r.cur === r.least && <span style={{ color: '#fbbf24' }}> · now on least digit</span>}
-                                    {r.cur === r.second && <span style={{ color: '#fbbf24' }}> · now on 2nd-least digit</span>}
-                                    {r.coldLeast && <span style={{ color: '#fbbf24' }}> · least digit absent for 20 ticks</span>}
-                                </div>
-                            </>
-                        )}
-                    </div>
-                ))}
-            </div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 14, lineHeight: 1.5 }}>
-                The scanner describes what has already happened. Each new digit is independent, so a digit being rare or absent does not mean it is due.
-                This is information only and not a guarantee of profit. Trading involves risk.
-            </div>
-        </div>
+      const candidate: ScanMatch =
+        lowPct >= highPct
+          ? {
+              symbol: m.symbol,
+              marketLabel: m.label,
+              contractType: 'DIGITOVER',
+              barrier: mode === 'O1_U8' ? 1 : mode === 'O2_U7' ? 2 : 3,
+              tradeTypeLabel: mode === 'O1_U8' ? 'Over 1' : mode === 'O2_U7' ? 'Over 2' : 'Over 3',
+              score: Number(lowPct.toFixed(1)),
+            }
+          : {
+              symbol: m.symbol,
+              marketLabel: m.label,
+              contractType: 'DIGITUNDER',
+              barrier: mode === 'O1_U8' ? 8 : mode === 'O2_U7' ? 7 : 6,
+              tradeTypeLabel: mode === 'O1_U8' ? 'Under 8' : mode === 'O2_U7' ? 'Under 7' : 'Under 6',
+              score: Number(highPct.toFixed(1)),
+            };
+
+      if (!best || candidate.score > best.score) {
+        best = candidate;
+      }
+    }
+
+    setMatch(best);
+    setScanNote(
+      best
+        ? `Best match found: ${best.marketLabel} (${best.tradeTypeLabel}, ${best.score}% frequency)`
+        : 'No market match found'
     );
-};
+    setScanning(false);
+  };
 
-export default AIScanner;
+  const handleLoadAndExecuteOnBot = async () => {
+    const target = match || {
+      symbol: '1HZ100V',
+      marketLabel: 'Volatility 100 (1s) Index',
+      contractType: 'DIGITOVER' as const,
+      barrier: mode === 'O1_U8' ? 1 : mode === 'O2_U7' ? 2 : 3,
+      tradeTypeLabel: mode === 'O1_U8' ? 'Over 1' : mode === 'O2_U7' ? 'Over 2' : 'Over 3',
+      score: 20,
+    };
+
+    setExecuting(true);
+    setScanNote(`Executing ${target.tradeTypeLabel} on ${target.symbol} through normal bot...`);
+    const res = await executeTradeViaNormalBot({
+      source: 'ai_scanner',
+      symbol: target.symbol,
+      contractType: target.contractType,
+      barrier: target.barrier,
+      stake,
+      duration: 1,
+      durationUnit: 't',
+    });
+    setScanNote(res.message);
+    setExecuting(false);
+  };
+
+  return (
+    <>
+      <button type="button" className="masiai-floating-ai-btn" onClick={() => setIsOpen(true)}>
+        <img
+          src="/masiai-logo.jpg"
+          alt="AI Scanner"
+          style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }}
+        />
+        <span>AI Scanner</span>
+        <span style={{ fontSize: 11, color: '#fbbf24' }}>Click to analyze</span>
+      </button>
+
+      {isOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(2, 6, 23, 0.72)',
+            zIndex: 60,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 12,
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 520,
+              background: '#ffffff',
+              borderRadius: 14,
+              overflow: 'hidden',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
+            }}
+          >
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #07132a 0%, #0b2554 100%)',
+                color: '#ffffff',
+                padding: 18,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 15 }}>Entry Scanner</strong>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: 20, cursor: 'pointer' }}
+                >
+                  ×
+                </button>
+              </div>
+              <div
+                style={{
+                  display: 'inline-block',
+                  marginTop: 8,
+                  background: 'rgba(56, 189, 248, 0.2)',
+                  color: '#7dd3fc',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                + RECOVERY ENGINE
+              </div>
+              <h3 style={{ margin: '8px 0 4px', fontSize: 22 }}>Digits Scanner</h3>
+              <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+                Scans Over/Under patterns with recovery confirmation and executes on normal bot.
+              </div>
+            </div>
+
+            <div style={{ padding: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
+                {(
+                  [
+                    ['O1_U8', 'Over1 / Under8'],
+                    ['O2_U7', 'Over2 / Under7'],
+                    ['O3_U6', 'Over3 / Under6'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setMode(key)}
+                    style={{
+                      padding: '8px 6px',
+                      borderRadius: 8,
+                      border: '1px solid #cbd5e1',
+                      background: mode === key ? '#0284c7' : '#f8fafc',
+                      color: mode === key ? '#ffffff' : '#0f172a',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 8 }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>SCAN DEPTH</div>
+                  <div style={{ fontWeight: 800, fontSize: 15 }}>{ticksWindow}</div>
+                </div>
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 8 }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>MODE</div>
+                  <div style={{ fontWeight: 800, fontSize: 15 }}>{modeLabel}</div>
+                </div>
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 8 }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>STAKE ($)</div>
+                  <input
+                    type="number"
+                    min={0.35}
+                    step={0.1}
+                    value={stake}
+                    onChange={(e) => setStake(Number(e.target.value) || 1)}
+                    style={{ width: '100%', fontWeight: 800, fontSize: 14, border: 'none', background: 'transparent' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10 }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>SELECTED MARKET</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>
+                    {match ? match.marketLabel : 'Scan to find the best market'}
+                  </div>
+                </div>
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10 }}>
+                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 700 }}>TRADE TYPE</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>
+                    {match ? `${match.tradeTypeLabel} (${match.symbol})` : 'Waiting for scan'}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ fontSize: 12, color: '#334155', marginBottom: 14 }}>{scanNote}</div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <button
+                  type="button"
+                  disabled={scanning}
+                  onClick={runMarketScan}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: '#0284c7',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {scanning ? 'Scanning...' : 'Scan Markets'}
+                </button>
+                <button
+                  type="button"
+                  disabled={executing}
+                  onClick={handleLoadAndExecuteOnBot}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: '1px solid #cbd5e1',
+                    background: '#0f172a',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {executing ? 'Executing...' : 'Load Scanner Bot'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

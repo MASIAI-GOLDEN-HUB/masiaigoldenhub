@@ -1,111 +1,134 @@
-import { useEffect, useState } from 'react';
-import LiveChart from '@/components/trading-view';
+import React, { useEffect, useRef, useState } from 'react';
+import { createChart, CandlestickSeries, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
 
-interface TradingViewComponentProps {
-    symbol?: string;
-    theme?: 'dark' | 'light';
-}
+export const TradingViewChart: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const [symbol, setSymbol] = useState('R_25');
+  const [granularity, setGranularity] = useState<number>(86400);
+  const [status, setStatus] = useState<'Pause' | 'Contract closed' | 'Stop'>('Contract closed');
+  const [lastPrice, setLastPrice] = useState<string>('3,116.7000');
 
-const TradingViewComponent = ({
-    symbol = '1HZ75V',
-    theme = 'dark',
-}: TradingViewComponentProps) => {
-    const [active_symbol, setActiveSymbol] = useState(symbol);
-    const [view, setView] = useState<'deriv' | 'live'>('live');
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const chart = createChart(containerRef.current, {
+      width: containerRef.current.clientWidth,
+      height: 440,
+      layout: { background: { color: '#ffffff' }, textColor: '#1e293b' },
+      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      rightPriceScale: { borderColor: '#e2e8f0' },
+      timeScale: { borderColor: '#e2e8f0', timeVisible: true },
+    });
+    const series = chart.addSeries(CandlestickSeries, {
+      upColor: '#10b981',
+      downColor: '#ef4444',
+      borderVisible: false,
+      wickUpColor: '#10b981',
+      wickDownColor: '#ef4444',
+    });
 
-    useEffect(() => {
-        setActiveSymbol(symbol);
-    }, [symbol]);
+    chartRef.current = chart;
+    seriesRef.current = series;
 
-    const chart_src = `https://charts.deriv.com/deriv?hide-signup-true&symbol=${encodeURIComponent(active_symbol)}`;
+    const handleResize = () => {
+      if (containerRef.current && chartRef.current) {
+        chartRef.current.applyOptions({ width: containerRef.current.clientWidth });
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      chart.remove();
+    };
+  }, []);
 
-    return (
-        <div
-            style={{
-                display: 'flex',
-                flexDirection: 'column',
-                width: '100%',
-                height: '100%',
-                minHeight: '540px',
-                backgroundColor: theme === 'dark' ? '#0b1020' : '#ffffff',
-                borderRadius: '10px',
-                overflow: 'hidden',
-            }}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 14px',
-                    backgroundColor: '#11182c',
-                    borderBottom: '1px solid rgba(245, 158, 11, 0.25)',
-                    color: '#f8fafc',
-                    fontSize: '13px',
-                }}
-            >
-                <span style={{ fontWeight: 600, color: '#fbbf24' }}>
-                    Deriv TradingView — {active_symbol}
-                </span>
-                <span style={{ display: 'flex', gap: 6 }}>
-                    {(['live', 'deriv'] as const).map(v => (
-                        <button
-                            key={v}
-                            onClick={() => setView(v)}
-                            style={{
-                                padding: '4px 10px',
-                                borderRadius: 6,
-                                border: '1px solid #475569',
-                                cursor: 'pointer',
-                                fontSize: 12,
-                                backgroundColor: view === v ? '#0284c7' : '#1e293b',
-                                color: '#f8fafc',
-                            }}
-                        >
-                            {v === 'live' ? 'Live Chart' : 'Deriv Chart'}
-                        </button>
-                    ))}
-                </span>
-                {view === 'deriv' && <select
-                    aria-label="Select chart instrument"
-                    value={active_symbol}
-                    onChange={(e) => setActiveSymbol(e.target.value)}
-                    style={{
-                        backgroundColor: '#1e293b',
-                        color: '#f8fafc',
-                        border: '1px solid #475569',
-                        borderRadius: '6px',
-                        padding: '4px 8px',
-                        fontSize: '12px',
-                    }}
-                >
-                    <option value="1HZ75V">Volatility 75 (1s) Index</option>
-                    <option value="R_75">Volatility 75 Index</option>
-                    <option value="R_100">Volatility 100 Index</option>
-                    <option value="frxEURUSD">EUR/USD</option>
-                    <option value="frxXAUUSD">Gold / USD</option>
-                </select>}
-            </div>
-            {view === 'live' ? (
-                <LiveChart />
-            ) : (
-            <iframe
-                id="trading-view-iframe"
-                title={`Deriv Chart ${active_symbol}`}
-                src={chart_src}
-                style={{
-                    flex: 1,
-                    width: '100%',
-                    height: '100%',
-                    minHeight: '490px',
-                    border: 'none',
-                    backgroundColor: theme === 'dark' ? '#0b1020' : '#ffffff',
-                }}
-                allowFullScreen
-            />
-            )}
+  useEffect(() => {
+    const ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+    ws.onopen = () => {
+      ws.send(
+        JSON.stringify({
+          ticks_history: symbol,
+          adjust_start_time: 1,
+          count: 150,
+          end: 'latest',
+          granularity,
+          style: 'candles',
+          subscribe: 1,
+        })
+      );
+    };
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.msg_type === 'candles' && Array.isArray(data.candles) && seriesRef.current) {
+        const formatted = data.candles.map((c: { epoch: number; open: string; high: string; low: string; close: string }) => ({
+          time: c.epoch as UTCTimestamp,
+          open: Number(c.open),
+          high: Number(c.high),
+          low: Number(c.low),
+          close: Number(c.close),
+        }));
+        seriesRef.current.setData(formatted);
+        if (formatted.length) {
+          setLastPrice(formatted[formatted.length - 1].close.toFixed(4));
+        }
+      } else if (data.msg_type === 'ohlc' && data.ohlc && seriesRef.current) {
+        const bar = {
+          time: Number(data.ohlc.open_time) as UTCTimestamp,
+          open: Number(data.ohlc.open),
+          high: Number(data.ohlc.high),
+          low: Number(data.ohlc.low),
+          close: Number(data.ohlc.close),
+        };
+        seriesRef.current.update(bar);
+        setLastPrice(bar.close.toFixed(4));
+      }
+    };
+    return () => ws.close();
+  }, [symbol, granularity]);
+
+  return (
+    <div style={{ padding: 12, maxWidth: '100%' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <select value={symbol} onChange={(e) => setSymbol(e.target.value)} style={{ padding: '6px 10px', fontWeight: 700 }}>
+            <option value="R_25">R_25 (Volatility 25 Index)</option>
+            <option value="R_75">R_75 (Volatility 75 Index)</option>
+            <option value="R_100">R_100 (Volatility 100 Index)</option>
+            <option value="1HZ100V">1HZ100V (Volatility 100 1s)</option>
+          </select>
+          <select value={granularity} onChange={(e) => setGranularity(Number(e.target.value))} style={{ padding: '6px 10px' }}>
+            <option value={60}>1m</option>
+            <option value={300}>5m</option>
+            <option value={3600}>1h</option>
+            <option value={86400}>24h</option>
+          </select>
+          <span style={{ fontWeight: 700, fontSize: 13 }}>Last: {lastPrice}</span>
         </div>
-    );
-};
 
-export default TradingViewComponent;
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button type="button" onClick={() => setStatus('Pause')} style={{ background: '#f59e0b', color: '#fff', border: 'none', borderRadius: 6, padding: '6px 12px', fontWeight: 700, cursor: 'pointer' }}>
+            II Pause
+          </button>
+          <span style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: 6, padding: '6px 12px', fontWeight: 700, fontSize: 12 }}>
+            {status}
+          </span>
+          <button type="button" onClick={() => setStatus('Stop')} style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: 6, padding: '6px 12px', fontWeight: 700, cursor: 'pointer' }}>
+            ■ Stop
+          </button>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '38px minmax(0, 1fr)', border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
+        <div style={{ background: '#f8fafc', borderRight: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 10, gap: 12, fontSize: 14 }}>
+          <span>➕</span>
+          <span>📈</span>
+          <span>📏</span>
+          <span>T</span>
+          <span>📷</span>
+        </div>
+        <div ref={containerRef} style={{ width: '100%' }} />
+      </div>
+    </div>
+  );
+};
