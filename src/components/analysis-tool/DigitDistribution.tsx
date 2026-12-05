@@ -22,6 +22,27 @@ export const DigitDistribution: React.FC<DigitDistributionProps> = ({
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', padding: '8px 4px' }}>
+      {/* MASIAI: phone only (768px or less) - digits 0-4 on row 1, 5-9 on row 2. PC is unchanged. */}
+      <style>{`
+        @media (max-width: 768px) {
+          .masiai-digits-grid {
+            display: grid !important;
+            grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+            gap: 14px 6px !important;
+            justify-items: center !important;
+            overflow: visible !important;
+          }
+          .masiai-digits-grid .masiai-digit-cell {
+            min-width: 0 !important;
+            width: 100% !important;
+            align-items: center !important;
+          }
+          .masiai-digits-grid .masiai-digit-circle {
+            width: 54px !important;
+            height: 54px !important;
+          }
+        }
+      `}</style>
       <div className="masiai-digits-grid">
         {safeCounts.map((count, digit) => {
           const pct = ((count / total) * 100).toFixed(1);
