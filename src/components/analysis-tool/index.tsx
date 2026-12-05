@@ -544,7 +544,20 @@ const AnalysisTool: React.FC = () => {
                             </span>
                         </div>
 
+                        <style>{`
+                            @media (max-width: 768px), (pointer: coarse) and (max-width: 1200px) {
+                                .masiai-dc-grid {
+                                    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+                                    gap: 10px 4px !important;
+                                }
+                                .masiai-dc-grid > div > div:nth-child(2) {
+                                    width: 48px !important;
+                                    height: 48px !important;
+                                }
+                            }
+                        `}</style>
                         <div
+                            className='masiai-dc-grid'
                             style={{
                                 display: 'grid',
                                 gridTemplateColumns: 'repeat(auto-fit, minmax(68px, 1fr))',
@@ -903,29 +916,4 @@ const AnalysisTool: React.FC = () => {
                     }}
                 >
                     <h3 style={{ marginTop: 0, fontSize: '15px', fontWeight: 700 }}>
-                        Recent Digits Stream (Last {stats.recentDigits.length})
-                    </h3>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {stats.recentDigits.map((d, idx) => (
-                            <span
-                                key={idx}
-                                style={{
-                                    padding: '6px 10px',
-                                    borderRadius: '6px',
-                                    backgroundColor: d === stats.secondMinDigit ? '#fef3c7' : '#f1f5f9',
-                                    border: d === stats.secondMinDigit ? '1px solid #f59e0b' : '1px solid #cbd5e1',
-                                    fontWeight: 700,
-                                    fontSize: '13px',
-                                }}
-                            >
-                                {d}
-                            </span>
-                        ))}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-};
-
-export default AnalysisTool;
+                        Recent
