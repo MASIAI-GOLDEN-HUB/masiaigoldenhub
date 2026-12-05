@@ -22,9 +22,9 @@ export const DigitDistribution: React.FC<DigitDistributionProps> = ({
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', padding: '8px 4px' }}>
-      {/* MASIAI: phone only (768px or less) - digits 0-4 on row 1, 5-9 on row 2. PC is unchanged. */}
+      {/* MASIAI: phones and touch screens - digits 0-4 on row 1, 5-9 on row 2. PC with mouse is unchanged. */}
       <style>{`
-        @media (max-width: 768px) {
+        @media (max-width: 768px), (pointer: coarse) and (max-width: 1200px) {
           .masiai-digits-grid {
             display: grid !important;
             grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
