@@ -68,6 +68,11 @@
         }
 
         .dc-tabs {
+            // MASIAI: without this the grid grows to fit all 13 tabs, so the page becomes wider than the screen
+            grid-template-columns: minmax(0, 1fr);
+            min-width: 0;
+            max-width: 100%;
+
             &__active-line {
                 background-color: var(--general-main-1);
                 transition: none;
@@ -93,12 +98,9 @@
                     display: none;
                 }
 
-                // MASIAI: keep the last tabs clear of the floating Run box on desktop
+                // MASIAI: tab row stops before the floating Run box on desktop, so nothing is covered
                 @include desktop-screen {
-                    &::after {
-                        content: '';
-                        flex: 0 0 38rem;
-                    }
+                    width: calc(100% - 38rem);
                 }
 
                 @include mobile-or-tablet-screen {
@@ -115,6 +117,9 @@
                 &--header {
                     &--main {
                         &__tabs {
+                            min-width: 0;
+                            max-width: 100%;
+
                             @include mobile-or-tablet-screen {
                                 width: 100%;
                                 overflow-x: auto;
