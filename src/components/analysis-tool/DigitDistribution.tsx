@@ -25,21 +25,26 @@ export const DigitDistribution: React.FC<DigitDistributionProps> = ({
       {/* MASIAI: phones and touch screens - digits 0-4 on row 1, 5-9 on row 2. PC with mouse is unchanged. */}
       <style>{`
         @media (max-width: 768px), (pointer: coarse) and (max-width: 1200px) {
-          .masiai-digits-grid {
+          html body .masiai-digits-grid.masiai-digits-grid {
             display: grid !important;
             grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-            gap: 14px 6px !important;
+            grid-auto-flow: row !important;
+            gap: 12px 4px !important;
             justify-items: center !important;
+            justify-content: stretch !important;
+            width: 100% !important;
             overflow: visible !important;
           }
-          .masiai-digits-grid .masiai-digit-cell {
+          html body .masiai-digits-grid.masiai-digits-grid .masiai-digit-cell {
             min-width: 0 !important;
             width: 100% !important;
+            max-width: none !important;
+            flex: none !important;
             align-items: center !important;
           }
-          .masiai-digits-grid .masiai-digit-circle {
-            width: 54px !important;
-            height: 54px !important;
+          html body .masiai-digits-grid.masiai-digits-grid .masiai-digit-circle {
+            width: 52px !important;
+            height: 52px !important;
           }
         }
       `}</style>
