@@ -702,4 +702,210 @@ const AnalysisTool: React.FC = () => {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-                            <label style={{ fontSize: '14px', fontWeight: 700
+                            <label style={{ fontSize: '14px', fontWeight: 700 }}>Over/Under:</label>
+                            <select
+                                value={overUnderBarrier}
+                                onChange={e => setOverUnderBarrier(Number(e.target.value))}
+                                style={{
+                                    padding: '6px 14px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #cbd5e1',
+                                    fontWeight: 700,
+                                    fontSize: '14px',
+                                }}
+                            >
+                                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
+                                    <option key={n} value={n}>
+                                        {n}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                                gap: '12px',
+                                marginBottom: '16px',
+                            }}
+                        >
+                            {/* Under */}
+                            <div
+                                style={{
+                                    padding: '12px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #e2e8f0',
+                                    textAlign: 'center',
+                                }}
+                            >
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                    Under ({'<'} {overUnderBarrier})
+                                </div>
+                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                                    {stats.underCount}{' '}
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                        ({stats.underPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
+                                    <div
+                                        style={{
+                                            width: `${stats.underPct}%`,
+                                            height: '100%',
+                                            backgroundColor: '#16a34a',
+                                            borderRadius: '4px',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Equal */}
+                            <div
+                                style={{
+                                    padding: '12px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #e2e8f0',
+                                    textAlign: 'center',
+                                }}
+                            >
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                    Equal ({'='} {overUnderBarrier})
+                                </div>
+                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                                    {stats.equalCount}{' '}
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                        ({stats.equalPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
+                                    <div
+                                        style={{
+                                            width: `${stats.equalPct}%`,
+                                            height: '100%',
+                                            backgroundColor: '#f59e0b',
+                                            borderRadius: '4px',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Over */}
+                            <div
+                                style={{
+                                    padding: '12px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #e2e8f0',
+                                    textAlign: 'center',
+                                }}
+                            >
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                    Over ({'>'} {overUnderBarrier})
+                                </div>
+                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                                    {stats.overCount}{' '}
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                        ({stats.overPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
+                                    <div
+                                        style={{
+                                            width: `${stats.overPct}%`,
+                                            height: '100%',
+                                            backgroundColor: '#0284c7',
+                                            borderRadius: '4px',
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>
+                            Recent U/O ({overUnderBarrier}): <strong>{stats.recentUO.join(' ')}</strong> • Even:{' '}
+                            <strong>{stats.evenPct.toFixed(1)}%</strong> | Odd:{' '}
+                            <strong>{stats.oddPct.toFixed(1)}%</strong>
+                        </div>
+                    </div>
+                </>
+            )}
+
+            {/* SL TOOLS TAB */}
+            {(activeSubTab === 'sl_tools' || activeSubTab === 'all_analysis') && (
+                <div
+                    style={{
+                        backgroundColor: '#ffffff',
+                        borderRadius: '12px',
+                        padding: '20px',
+                        marginBottom: '16px',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                    }}
+                >
+                    <h3 style={{ marginTop: 0, fontSize: '15px', fontWeight: 700 }}>
+                        Martingale &amp; Risk Progression (masiai_ke)
+                    </h3>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                            gap: '12px',
+                            marginBottom: '14px',
+                        }}
+                    >
+                        <div>
+                            <label style={{ fontSize: '12px', color: '#64748b' }}>Base Stake ($)</label>
+                            <input
+                                type='number'
+                                min={0.35}
+                                step={0.1}
+                                value={stake}
+                                onChange={e => setStake(Math.max(0.35, Number(e.target.value) || 1))}
+                                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ fontSize: '12px', color: '#64748b' }}>Multiplier</label>
+                            <input
+                                type='number'
+                                min={1}
+                                step={0.1}
+                                value={martingaleMultiplier}
+                                onChange={e => setMartingaleMultiplier(Math.max(1, Number(e.target.value) || 2.1))}
+                                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ fontSize: '12px', color: '#64748b' }}>Max Steps</label>
+                            <input
+                                type='number'
+                                min={1}
+                                max={12}
+                                value={maxSteps}
+                                onChange={e => setMaxSteps(Math.min(12, Math.max(1, Number(e.target.value) || 5)))}
+                                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                            />
+                        </div>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        {martingaleSchedule.map(row => (
+                            <div
+                                key={row.step}
+                                style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    backgroundColor: '#f8fafc',
+                                    border: '1px solid #e2e8f0',
+                                    fontSize: '12px',
+                                }}
+                            >
+                                <strong>Step {row.step}:</strong> ${row.stepStake} (Cum: ${row.cumulative})
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default AnalysisTool;
