@@ -10,11 +10,34 @@ import { useStore } from '@/hooks/useStore';
 import { navigateToTransfer } from '@/utils/transfer-utils';
 import { Localize } from '@deriv-com/translations';
 import { Header, useDevice, Wrapper } from '@deriv-com/ui';
-import { AppLogo } from '../app-logo';
 import AccountSwitcher from './account-switcher';
 import MenuItems from './menu-items';
 import MobileMenu from './mobile-menu';
 import './header.scss';
+
+const AppLogo = () => (
+    <a
+        href='/'
+        aria-label='Masiai Golden Hub - www.masiaigoldenhub.site'
+        style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            textDecoration: 'none',
+            marginRight: '12px',
+        }}
+    >
+        <img
+            src='/Gemini_Generated_Image_7y7z8m7y7z8m7y7z.png'
+            alt='Masiai Golden Hub - www.masiaigoldenhub.site'
+            style={{
+                height: '52px',
+                width: 'auto',
+                display: 'block',
+                objectFit: 'contain',
+            }}
+        />
+    </a>
+);
 
 const AppHeader = observer(() => {
     const { isDesktop } = useDevice();
