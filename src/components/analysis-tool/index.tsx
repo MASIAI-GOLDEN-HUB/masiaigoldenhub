@@ -188,15 +188,6 @@ const AnalysisTool: React.FC = () => {
             }
         }
 
-        // Compute 2nd-most frequent digit (excluding maxDigit)
-        let secondMaxDigit = -1;
-        for (let i = 0; i < 10; i++) {
-            if (i === maxDigit) continue;
-            if (secondMaxDigit === -1 || counts[i] > counts[secondMaxDigit]) {
-                secondMaxDigit = i;
-            }
-        }
-
         const currentPrice = slice.length > 0 ? slice[slice.length - 1] : null;
         const currentDigit = digits.length > 0 ? digits[digits.length - 1] : null;
 
@@ -241,7 +232,6 @@ const AnalysisTool: React.FC = () => {
             maxDigit,
             minDigit,
             secondMinDigit,
-            secondMaxDigit,
             currentPrice,
             currentDigit,
             evenCount,
@@ -403,7 +393,7 @@ const AnalysisTool: React.FC = () => {
                         {launchAi ? 'AI Active' : 'Launch AI'}
                     </button>
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 'auto', fontWeight: 600 }}>
-                        MASIAI GOLDEN HUB • {stats.total}/{ticksWindow} ticks
+                        MASIAI GOLDEN HUB â€¢ {stats.total}/{ticksWindow} ticks
                     </span>
                 </div>
 
@@ -467,7 +457,7 @@ const AnalysisTool: React.FC = () => {
 
                     <div>
                         <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>
-                            Ticks window (50–5000):
+                            Ticks window (50â€“5000):
                         </label>
                         <input
                             type='number'
@@ -517,8 +507,8 @@ const AnalysisTool: React.FC = () => {
                                     {' '}
                                     Alert: <strong>{stats.streakCount} consecutive</strong>{' '}
                                     {stats.streakType === 'under'
-                                        ? `digits ≤ ${overUnderBarrier} — watch for Over ${overUnderBarrier} reversal!`
-                                        : `digits > ${overUnderBarrier} — watch for Under ${overUnderBarrier} reversal!`}
+                                        ? `digits â‰¤ ${overUnderBarrier} â€” watch for Over ${overUnderBarrier} reversal!`
+                                        : `digits > ${overUnderBarrier} â€” watch for Under ${overUnderBarrier} reversal!`}
                                 </>
                             )}
                         </span>
@@ -579,17 +569,20 @@ const AnalysisTool: React.FC = () => {
                                 const isCurrent = stats.currentDigit === digit;
                                 const isMost = stats.maxDigit === digit && stats.total > 0;
                                 const isLeast = stats.minDigit === digit && stats.total > 0;
-                                const isSecondMost =
-                                    stats.secondMaxDigit === digit && !isMost && !isLeast && stats.total > 0;
                                 const isSecondLeast =
-                                    stats.secondMinDigit === digit && !isMost && !isLeast && stats.total > 0;
+                                    stats.secondMinDigit === digit && !isLeast && stats.total > 0;
 
                                 let bg = '#f1f5f9';
                                 let textColor = '#0f172a';
                                 let border = '2px solid #cbd5e1';
                                 let ringShadow = 'none';
 
-                                if (isMost) {
+                                if (isCurrent) {
+                                    bg = '#0284c7';
+                                    textColor = '#ffffff';
+                                    border = '2px solid #0369a1';
+                                    ringShadow = '0 0 0 4px rgba(2,132,199,0.22)';
+                                } else if (isMost) {
                                     bg = '#16a34a';
                                     textColor = '#ffffff';
                                     border = '2px solid #15803d';
@@ -597,27 +590,25 @@ const AnalysisTool: React.FC = () => {
                                     bg = '#ef4444';
                                     textColor = '#ffffff';
                                     border = '2px solid #dc2626';
-                                } else if (isSecondMost) {
-                                    bg = '#0284c7';
-                                    textColor = '#ffffff';
-                                    border = '2px solid #0369a1';
-                                } else if (isSecondLeast) {
-                                    bg = '#facc15';
-                                    textColor = '#1f2937';
-                                    border = '2px solid #eab308';
                                 }
 
-                                if (isCurrent) {
-                                    ringShadow = '0 0 0 3px rgba(15,23,42,0.35)';
+                                if (isSecondLeast) {
+                                    border = '3px solid #f59e0b';
+                                    ringShadow =
+                                        ringShadow !== 'none'
+                                            ? `${ringShadow}, 0 0 0 4px #f59e0b`
+                                            : '0 0 0 4px #f59e0b';
                                 }
 
                                 return (
                                     <div key={digit} style={{ textAlign: 'center' }}>
-                                        <div style={{ height: '14px', fontSize: '11px', color: '#0f172a', fontWeight: 800 }}>
-                                            {isCurrent ? '▼' : ''}
+                                        <div style={{ height: '14px', fontSize: '11px', color: '#0284c7', fontWeight: 800 }}>
+                                            {isCurrent ? 'â–¼' : isSecondLeast ? 'â˜…' : ''}
                                         </div>
                                         <div
-                                            title={`${stats.counts[digit]} of ${stats.total} ticks`}
+                                            title={`${stats.counts[digit]} of ${stats.total} ticks${
+                                                isSecondLeast ? ' (2nd least)' : ''
+                                            }`}
                                             style={{
                                                 width: '56px',
                                                 height: '56px',
@@ -640,6 +631,9 @@ const AnalysisTool: React.FC = () => {
                                                 {stats.percentages[digit].toFixed(1)}%
                                             </span>
                                         </div>
+                                        <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
+                                            {stats.counts[digit]}
+                                        </div>
                                     </div>
                                 );
                             })}
@@ -657,21 +651,17 @@ const AnalysisTool: React.FC = () => {
                             }}
                         >
                             <span>
-                                <strong style={{ color: '#16a34a' }}>●</strong> most appearing ({stats.maxDigit})
+                                <strong style={{ color: '#0284c7' }}>â—</strong> current digit ({stats.currentDigit ?? '-'})
                             </span>
                             <span>
-                                <strong style={{ color: '#0284c7' }}>●</strong> 2nd most appearing (
-                                {stats.secondMaxDigit >= 0 ? stats.secondMaxDigit : '-'})
+                                <strong style={{ color: '#16a34a' }}>â—</strong> most frequency ({stats.maxDigit})
                             </span>
                             <span>
-                                <strong style={{ color: '#ef4444' }}>●</strong> least appearing ({stats.minDigit})
+                                <strong style={{ color: '#ef4444' }}>â—</strong> least frequency ({stats.minDigit})
                             </span>
                             <span>
-                                <strong style={{ color: '#facc15' }}>●</strong> 2nd least appearing (
+                                <strong style={{ color: '#f59e0b' }}>â—Ž</strong> 2nd least ring (
                                 {stats.secondMinDigit >= 0 ? stats.secondMinDigit : '-'})
-                            </span>
-                            <span>
-                                <strong style={{ color: '#0f172a' }}>▼</strong> current digit ({stats.currentDigit ?? '-'})
                             </span>
                         </div>
                     </div>
@@ -712,243 +702,4 @@ const AnalysisTool: React.FC = () => {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-                            <label style={{ fontSize: '14px', fontWeight: 700 }}>Over/Under:</label>
-                            <select
-                                value={overUnderBarrier}
-                                onChange={e => setOverUnderBarrier(Number(e.target.value))}
-                                style={{
-                                    padding: '6px 14px',
-                                    borderRadius: '8px',
-                                    border: '1px solid #cbd5e1',
-                                    fontWeight: 700,
-                                    fontSize: '14px',
-                                }}
-                            >
-                                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
-                                    <option key={n} value={n}>
-                                        {n}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                                gap: '12px',
-                                marginBottom: '16px',
-                            }}
-                        >
-                            {/* Under */}
-                            <div
-                                style={{
-                                    padding: '12px',
-                                    borderRadius: '10px',
-                                    border: '1px solid #e2e8f0',
-                                    textAlign: 'center',
-                                }}
-                            >
-                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
-                                    Under ({'<'} {overUnderBarrier})
-                                </div>
-                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
-                                    {stats.underCount}{' '}
-                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
-                                        ({stats.underPct.toFixed(1)}%)
-                                    </span>
-                                </div>
-                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
-                                    <div
-                                        style={{
-                                            width: `${stats.underPct}%`,
-                                            height: '100%',
-                                            backgroundColor: '#16a34a',
-                                            borderRadius: '4px',
-                                        }}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Equal */}
-                            <div
-                                style={{
-                                    padding: '12px',
-                                    borderRadius: '10px',
-                                    border: '1px solid #e2e8f0',
-                                    textAlign: 'center',
-                                }}
-                            >
-                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
-                                    Equal ({'='} {overUnderBarrier})
-                                </div>
-                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
-                                    {stats.equalCount}{' '}
-                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
-                                        ({stats.equalPct.toFixed(1)}%)
-                                    </span>
-                                </div>
-                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
-                                    <div
-                                        style={{
-                                            width: `${stats.equalPct}%`,
-                                            height: '100%',
-                                            backgroundColor: '#f59e0b',
-                                            borderRadius: '4px',
-                                        }}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Over */}
-                            <div
-                                style={{
-                                    padding: '12px',
-                                    borderRadius: '10px',
-                                    border: '1px solid #e2e8f0',
-                                    textAlign: 'center',
-                                }}
-                            >
-                                <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
-                                    Over ({'>'} {overUnderBarrier})
-                                </div>
-                                <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
-                                    {stats.overCount}{' '}
-                                    <span style={{ fontSize: '12px', color: '#64748b' }}>
-                                        ({stats.overPct.toFixed(1)}%)
-                                    </span>
-                                </div>
-                                <div style={{ height: '6px', backgroundColor: '#e2e8f0', borderRadius: '4px' }}>
-                                    <div
-                                        style={{
-                                            width: `${stats.overPct}%`,
-                                            height: '100%',
-                                            backgroundColor: '#0284c7',
-                                            borderRadius: '4px',
-                                        }}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div style={{ fontSize: '12px', color: '#64748b' }}>
-                            Recent U/O ({overUnderBarrier}): <strong>{stats.recentUO.join(' ')}</strong> • Even:{' '}
-                            <strong>{stats.evenPct.toFixed(1)}%</strong> | Odd:{' '}
-                            <strong>{stats.oddPct.toFixed(1)}%</strong>
-                        </div>
-                    </div>
-                </>
-            )}
-
-            {/* SL TOOLS TAB */}
-            {(activeSubTab === 'sl_tools' || activeSubTab === 'all_analysis') && (
-                <div
-                    style={{
-                        backgroundColor: '#ffffff',
-                        borderRadius: '12px',
-                        padding: '20px',
-                        marginBottom: '16px',
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-                    }}
-                >
-                    <h3 style={{ marginTop: 0, fontSize: '15px', fontWeight: 700 }}>
-                        Martingale &amp; Risk Progression (masiai_ke)
-                    </h3>
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                            gap: '12px',
-                            marginBottom: '14px',
-                        }}
-                    >
-                        <div>
-                            <label style={{ fontSize: '12px', color: '#64748b' }}>Base Stake ($)</label>
-                            <input
-                                type='number'
-                                min={0.35}
-                                step={0.1}
-                                value={stake}
-                                onChange={e => setStake(Math.max(0.35, Number(e.target.value) || 1))}
-                                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                            />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: '12px', color: '#64748b' }}>Multiplier</label>
-                            <input
-                                type='number'
-                                min={1}
-                                step={0.1}
-                                value={martingaleMultiplier}
-                                onChange={e => setMartingaleMultiplier(Math.max(1, Number(e.target.value) || 2.1))}
-                                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                            />
-                        </div>
-                        <div>
-                            <label style={{ fontSize: '12px', color: '#64748b' }}>Max Steps</label>
-                            <input
-                                type='number'
-                                min={1}
-                                max={12}
-                                value={maxSteps}
-                                onChange={e => setMaxSteps(Math.min(12, Math.max(1, Number(e.target.value) || 5)))}
-                                style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                            />
-                        </div>
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                        {martingaleSchedule.map(row => (
-                            <div
-                                key={row.step}
-                                style={{
-                                    padding: '8px 12px',
-                                    borderRadius: '8px',
-                                    backgroundColor: '#f8fafc',
-                                    border: '1px solid #e2e8f0',
-                                    fontSize: '12px',
-                                }}
-                            >
-                                <strong>Step {row.step}:</strong> ${row.stepStake} (Cum: ${row.cumulative})
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            {/* SIGNALS & TICK ANALYSER TABS */}
-            {(activeSubTab === 'signals' || activeSubTab === 'tick_analyser' || activeSubTab === 'all_analysis') && (
-                <div
-                    style={{
-                        backgroundColor: '#ffffff',
-                        borderRadius: '12px',
-                        padding: '20px',
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-                    }}
-                >
-                    <h3 style={{ marginTop: 0, fontSize: '15px', fontWeight: 700 }}>
-                        Recent Digits Stream (Last {stats.recentDigits.length})
-                    </h3>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {stats.recentDigits.map((d, idx) => (
-                            <span
-                                key={idx}
-                                style={{
-                                    padding: '6px 10px',
-                                    borderRadius: '6px',
-                                    backgroundColor: d === stats.secondMinDigit ? '#fef3c7' : '#f1f5f9',
-                                    border: d === stats.secondMinDigit ? '1px solid #f59e0b' : '1px solid #cbd5e1',
-                                    fontWeight: 700,
-                                    fontSize: '13px',
-                                }}
-                            >
-                                {d}
-                            </span>
-                        ))}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-};
-
-export default AnalysisTool;
+                            <label style={{ fontSize: '14px', fontWeight: 700
