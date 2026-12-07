@@ -393,7 +393,7 @@ const AnalysisTool: React.FC = () => {
                         {launchAi ? 'AI Active' : 'Launch AI'}
                     </button>
                     <span style={{ fontSize: '12px', color: '#64748b', marginLeft: 'auto', fontWeight: 600 }}>
-                        MASIAI GOLDEN HUB â€¢ {stats.total}/{ticksWindow} ticks
+                        MASIAI GOLDEN HUB • {stats.total}/{ticksWindow} ticks
                     </span>
                 </div>
 
@@ -457,7 +457,7 @@ const AnalysisTool: React.FC = () => {
 
                     <div>
                         <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>
-                            Ticks window (50â€“5000):
+                            Ticks window (50–5000):
                         </label>
                         <input
                             type='number'
@@ -507,8 +507,8 @@ const AnalysisTool: React.FC = () => {
                                     {' '}
                                     Alert: <strong>{stats.streakCount} consecutive</strong>{' '}
                                     {stats.streakType === 'under'
-                                        ? `digits â‰¤ ${overUnderBarrier} â€” watch for Over ${overUnderBarrier} reversal!`
-                                        : `digits > ${overUnderBarrier} â€” watch for Under ${overUnderBarrier} reversal!`}
+                                        ? `digits ≤ ${overUnderBarrier} — watch for Over ${overUnderBarrier} reversal!`
+                                        : `digits > ${overUnderBarrier} — watch for Under ${overUnderBarrier} reversal!`}
                                 </>
                             )}
                         </span>
@@ -603,7 +603,7 @@ const AnalysisTool: React.FC = () => {
                                 return (
                                     <div key={digit} style={{ textAlign: 'center' }}>
                                         <div style={{ height: '14px', fontSize: '11px', color: '#0284c7', fontWeight: 800 }}>
-                                            {isCurrent ? 'â–¼' : isSecondLeast ? 'â˜…' : ''}
+                                            {isCurrent ? '▼' : isSecondLeast ? '★' : ''}
                                         </div>
                                         <div
                                             title={`${stats.counts[digit]} of ${stats.total} ticks${
@@ -651,16 +651,16 @@ const AnalysisTool: React.FC = () => {
                             }}
                         >
                             <span>
-                                <strong style={{ color: '#0284c7' }}>â—</strong> current digit ({stats.currentDigit ?? '-'})
+                                <strong style={{ color: '#0284c7' }}>●</strong> current digit ({stats.currentDigit ?? '-'})
                             </span>
                             <span>
-                                <strong style={{ color: '#16a34a' }}>â—</strong> most frequency ({stats.maxDigit})
+                                <strong style={{ color: '#16a34a' }}>●</strong> most frequency ({stats.maxDigit})
                             </span>
                             <span>
-                                <strong style={{ color: '#ef4444' }}>â—</strong> least frequency ({stats.minDigit})
+                                <strong style={{ color: '#ef4444' }}>●</strong> least frequency ({stats.minDigit})
                             </span>
                             <span>
-                                <strong style={{ color: '#f59e0b' }}>â—Ž</strong> 2nd least ring (
+                                <strong style={{ color: '#f59e0b' }}>◎</strong> 2nd least ring (
                                 {stats.secondMinDigit >= 0 ? stats.secondMinDigit : '-'})
                             </span>
                         </div>
