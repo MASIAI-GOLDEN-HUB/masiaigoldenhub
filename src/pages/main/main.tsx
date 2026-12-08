@@ -51,7 +51,7 @@ const BulkTrader = lazy(() => import('@/components/bulk-trader'));
 const TradingBots = lazy(() => import('@/components/trading-bots'));
 const Tutorial = lazy(() => import('../tutorials'));
 const TradingViewTab = lazy(() =>
-    import('@/components/trading-view-chart/trading-view').catch(() => ({
+    import('@/components/trading-view').catch(() => ({
         default: () => (
             <div style={{ padding: 24, color: '#f8fafc' }}>
                 <h3>Masiai Golden Hub — TradingView</h3>

@@ -9,7 +9,6 @@
 }
 
 .tabs-shadow {
-    display: none !important;
     position: absolute;
     top: 8px;
     height: 40px;
@@ -84,7 +83,57 @@
             }
 
             &__list {
-                display: none !important;
+                background: var(--general-section-1);
+                justify-content: start;
+
+                // MASIAI: tab row scrolls on every screen size, so no tab is ever hidden
+                flex-wrap: nowrap;
+                max-width: 100%;
+                overflow-x: auto;
+                overflow-y: hidden;
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+
+                &::-webkit-scrollbar {
+                    display: none;
+                }
+
+                // MASIAI: tab row stops before the floating Run box on desktop, so nothing is covered
+                @include desktop-screen {
+                    width: calc(100% - 38rem);
+                }
+
+                @include mobile-or-tablet-screen {
+                    overflow-x: auto;
+                    overflow-y: hidden;
+                    -ms-overflow-style: none;
+                    scrollbar-width: none;
+
+                    &::-webkit-scrollbar {
+                        display: none;
+                    }
+                }
+
+                &--header {
+                    &--main {
+                        &__tabs {
+                            min-width: 0;
+                            max-width: 100%;
+
+                            @include mobile-or-tablet-screen {
+                                width: 100%;
+                                overflow-x: auto;
+                                padding: 0.8rem 1.6rem 0;
+                            }
+                        }
+                    }
+                }
+
+                &--border-bottom {
+                    @include mobile-or-tablet-screen {
+                        border-bottom: 0;
+                    }
+                }
             }
 
             &__content {
