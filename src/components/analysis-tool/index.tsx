@@ -43,8 +43,7 @@
                                             type='button'
                                             title={`${stats.counts[digit]} of ${stats.total} ticks`}
                                             onClick={() => {
-                                                // Tapping/clicking a digit keeps currentDigit intact in stats
-                                                // and lets you inspect or trigger custom logic for this digit
+                                                // Tapping a digit keeps currentDigit intact in stats
                                             }}
                                             style={{
                                                 width: '56px',
