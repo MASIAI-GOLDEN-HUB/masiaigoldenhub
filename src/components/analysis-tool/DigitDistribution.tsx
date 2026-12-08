@@ -9,16 +9,32 @@ interface DigitDistributionProps {
 
 export const DigitDistribution: React.FC<DigitDistributionProps> = ({
   counts,
-  lastDigit,
   selectedDigit,
   onSelectDigit,
 }) => {
   const safeCounts = counts.length === 10 ? counts : Array(10).fill(100);
   const total = safeCounts.reduce((a, b) => a + b, 0) || 1;
   const sorted = [...safeCounts].sort((a, b) => a - b);
+
   const minVal = sorted[0];
   const secondMinVal = sorted[1];
+  const thirdMaxVal = sorted[sorted.length - 3];
+  const secondMaxVal = sorted[sorted.length - 2];
   const maxVal = sorted[sorted.length - 1];
+
+  const diffCount = maxVal - secondMaxVal;
+  const diffPct = ((diffCount / total) * 100).toFixed(1);
+
+  const thirdMostDigits = safeCounts
+    .map((count, digit) => ({ count, digit }))
+    .filter(
+      ({ count }) =>
+        count === thirdMaxVal && count !== maxVal && count !== secondMaxVal
+    )
+    .map(({ digit }) => digit);
+
+  const thirdMostLabel =
+    thirdMostDigits.length > 0 ? thirdMostDigits.join(', ') : '-';
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', padding: '8px 4px' }}>
@@ -63,17 +79,48 @@ export const DigitDistribution: React.FC<DigitDistributionProps> = ({
 
           return (
             <div key={digit} className="masiai-digit-cell">
-              <div style={{ height: 14, fontSize: 10, color: '#2563eb' }}>
-                {lastDigit === digit ? '▼' : ''}
-              </div>
-              <button type="button" className={classes} onClick={() => onSelectDigit?.(digit)}>
+              <button
+                type="button"
+                className={classes}
+                onClick={() => onSelectDigit?.(digit)}
+              >
                 <span>{digit}</span>
                 <span style={{ fontSize: 10, fontWeight: 600 }}>{pct}%</span>
               </button>
-              <span style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{count}</span>
+              <span style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>
+                {count}
+              </span>
             </div>
           );
         })}
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '12px',
+          marginTop: '10px',
+          fontSize: '12px',
+          color: '#64748b',
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: '#94a3b8',
+              display: 'inline-block',
+            }}
+          />
+          3rd most appearing ({thirdMostLabel})
+        </span>
+        <span>
+          Diff (1st–2nd): <strong>{diffCount}</strong> ({diffPct}%)
+        </span>
       </div>
     </div>
   );
