@@ -1,0 +1,8 @@
+[
+  { "id": "flexi-over-under", "name": "Masiai Flexi Over/Under Bot", "category": "Free Bots", "description": "Flexible Over/Under digit strategy for synthetic indices. Always test on a Demo account first and use strict stake and stop-loss limits.", "file": "masiai-flexi-over-under.xml" },
+  { "id": "masiai-apex", "name": "MASIAI_APEX", "category": "Free Bots", "description": "Masiai 2026 Edition - Premium trading bot with advanced market analysis and automated execution.", "file": "masiai-apex.xml" },
+  { "id": "alpha-2026", "name": "Alpha Version 2026 Edition", "category": "Free Bots", "description": "Premium trading bot with advanced market analysis and automated execution.", "file": "alpha-2026.xml" },
+  { "id": "candle-mine", "name": "Updated Version Of Candle Mine", "category": "Free Bots", "description": "Automated trading system designed for consistent profits with intelligent risk management.", "file": "candle-mine.xml" },
+  { "id": "entry-point-v1", "name": "Entry Point Bot V1", "category": "Free Bots", "description": "Smart entry detection system. Identifies optimal trading opportunities with precision timing and risk management.", "file": "entry-point-v1.xml" },
+  { "id": "expert-wager-v3", "name": "Updated Expert Wager Version 3", "category": "Free Bots", "description": "Trades rise/fall markets, even/odd, matches/differs, and over/under.", "file": "expert-wager-v3.xml" }
+]
