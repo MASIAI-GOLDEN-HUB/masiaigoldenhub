@@ -524,7 +524,7 @@ const AppWrapper = observer(() => {
                                             width='24px'
                                             fill='var(--text-general)'
                                         />
-                                        <Localize i18n_default_text='Free Bots' />
+                                        <Localize i18n_default_text='Free bots' />
                                     </>
                                 }
                                 id='id-trading-bots'
