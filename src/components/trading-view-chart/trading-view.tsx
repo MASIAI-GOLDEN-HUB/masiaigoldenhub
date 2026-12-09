@@ -625,3 +625,4 @@ const TradingViewComponent = ({ symbol, theme = 'dark' }: TradingViewComponentPr
 };
 
 export default TradingViewComponent;
+export { TradingViewComponent as TradingViewChart };
