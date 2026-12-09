@@ -118,21 +118,33 @@
         <div id="popup_root" class="popup-root"></div>
         <div id="root"></div>
 
-        <!-- DOM Tab Label Override ('Free bot') & Splash Dismiss -->
+        <!-- DOM Tab Label Override ('Free Bots') & Splash Dismiss -->
         <script>
             (function () {
-                // 1. Safely rename the Trading Bots / Free Bots tab to "Free bot" in the DOM
-                function updateFreeBotTabLabel() {
-                    var tab = document.getElementById('id-trading-bots');
-                    if (!tab) return;
+                var TARGET_LABEL = 'Free Bots';
 
-                    var walker = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT, null, false);
+                function renameInScope(scopeNode) {
+                    if (!scopeNode) return;
+                    var walker = document.createTreeWalker(scopeNode, NodeFilter.SHOW_TEXT, null, false);
                     var node;
                     while ((node = walker.nextNode())) {
-                        var text = node.nodeValue ? node.nodeValue.trim() : '';
-                        if (text === 'Trading Bots' || text === 'Free Bots') {
-                            node.nodeValue = 'Free bot';
+                        var text = node.nodeValue ? node.nodeValue.trim().toLowerCase() : '';
+                        if (text === 'trading bots' || text === 'free bot' || text === 'free bots') {
+                            node.nodeValue = TARGET_LABEL;
                         }
+                    }
+                }
+
+                // 1. Safely rename the Trading Bots tab to "Free Bots" in the DOM
+                function updateFreeBotTabLabel() {
+                    var tab = document.getElementById('id-trading-bots');
+                    if (tab) {
+                        renameInScope(tab);
+                        return;
+                    }
+                    var root = document.getElementById('root');
+                    if (root) {
+                        renameInScope(root);
                     }
                 }
 
