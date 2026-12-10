@@ -138,6 +138,18 @@ export function AnalysisTool() {
     const [barrier, setBarrier] = useState(5);
     const [matchDigit, setMatchDigit] = useState(5);
     const [expanded, setExpanded] = useState({ eo: false, ou: false, md: false });
+    const [isMobile, setIsMobile] = useState<boolean>(() =>
+        typeof window !== 'undefined' ? window.innerWidth <= 640 : false
+    );
+
+    useEffect(() => {
+        const handleResize = () => {
+            setIsMobile(window.innerWidth <= 640);
+        };
+        handleResize();
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
 
     useEffect(() => {
         let active = true;
@@ -208,7 +220,7 @@ export function AnalysisTool() {
 
             socket.onclose = () => {
                 if (!active) return;
-                if (!opened) urlIndex = (urlIndex + 1) % WS_URLS.length; // try the other address
+                if (!opened) urlIndex = (urlIndex + 1) % WS_URLS.length;
                 setStatus('Reconnecting...');
                 reconnectTimer = setTimeout(connect, 2000);
             };
@@ -244,10 +256,10 @@ export function AnalysisTool() {
         const order = [...Array(10).keys()].sort((a, b) => counts[b] - counts[a]);
         const colors: Record<number, string> = {};
         if (digits.length) {
-            colors[order[0]] = C.green; // most frequent
-            colors[order[1]] = C.blue; // second most
-            colors[order[8]] = C.orange; // second least
-            colors[order[9]] = C.red; // least frequent
+            colors[order[0]] = C.green;
+            colors[order[1]] = C.blue;
+            colors[order[8]] = C.orange;
+            colors[order[9]] = C.red;
         }
         const even = digits.filter(d => d % 2 === 0).length;
         const odd = digits.length - even;
@@ -269,6 +281,49 @@ export function AnalysisTool() {
     const toggle = (key: 'eo' | 'ou' | 'md') => setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
     const sectionTitle = { fontSize: 18, fontWeight: 700, color: C.text, margin: '0 0 12px' } as const;
     const divider = { borderTop: `1px solid ${C.border}`, margin: '22px 0' } as const;
+
+    const renderDigitBubble = (d: number) => {
+        const p = stats.percents[d];
+        const fill = stats.colors[d];
+        const isCurrent = d === lastDigit;
+        const circleSize = isMobile ? 50 : 58;
+
+        return (
+            <div key={d} style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+                {isCurrent && (
+                    <div
+                        style={{
+                            position: 'absolute',
+                            top: -12,
+                            width: 0,
+                            height: 0,
+                            borderLeft: '8px solid transparent',
+                            borderRight: '8px solid transparent',
+                            borderTop: `10px solid ${C.blue}`,
+                        }}
+                    />
+                )}
+                <div
+                    style={{
+                        width: circleSize,
+                        height: circleSize,
+                        borderRadius: '50%',
+                        background: fill || '#fff',
+                        color: fill ? '#fff' : C.text,
+                        border: `2px solid ${isCurrent ? C.blue : fill || C.border}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        lineHeight: 1.15,
+                    }}
+                >
+                    <span style={{ fontSize: isMobile ? 18 : 20, fontWeight: 700 }}>{d}</span>
+                    <span style={{ fontSize: isMobile ? 10 : 11 }}>{p.toFixed(1)}%</span>
+                </div>
+            </div>
+        );
+    };
 
     return (
         <div style={{ padding: 16, maxWidth: 900, margin: '0 auto', fontFamily: 'inherit', color: C.text }}>
@@ -324,47 +379,21 @@ export function AnalysisTool() {
                 </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(62px, 1fr))', gap: 12, paddingTop: 10 }}>
-                {stats.percents.map((p, d) => {
-                    const fill = stats.colors[d];
-                    const isCurrent = d === lastDigit;
-                    return (
-                        <div key={d} style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
-                            {isCurrent && (
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        top: -12,
-                                        width: 0,
-                                        height: 0,
-                                        borderLeft: '8px solid transparent',
-                                        borderRight: '8px solid transparent',
-                                        borderTop: `10px solid ${C.blue}`,
-                                    }}
-                                />
-                            )}
-                            <div
-                                style={{
-                                    width: 58,
-                                    height: 58,
-                                    borderRadius: '50%',
-                                    background: fill || '#fff',
-                                    color: fill ? '#fff' : C.text,
-                                    border: `2px solid ${isCurrent ? C.blue : fill || C.border}`,
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    lineHeight: 1.15,
-                                }}
-                            >
-                                <span style={{ fontSize: 20, fontWeight: 700 }}>{d}</span>
-                                <span style={{ fontSize: 11 }}>{p.toFixed(1)}%</span>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+            {isMobile ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+                        {[0, 1, 2, 3, 4].map(renderDigitBubble)}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+                        {[5, 6, 7, 8, 9].map(renderDigitBubble)}
+                    </div>
+                </div>
+            ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, minmax(0, 1fr))', gap: 12, paddingTop: 10 }}>
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(renderDigitBubble)}
+                </div>
+            )}
+
             <div style={{ textAlign: 'center', fontSize: 12, color: C.muted, marginTop: 12 }}>
                 <span style={{ color: C.blue }}>current digit</span> / <span style={{ color: C.green }}>most</span> /{' '}
                 <span style={{ color: C.red }}>least</span> frequency
