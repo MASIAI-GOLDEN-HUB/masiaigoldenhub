@@ -30,6 +30,11 @@ type TradeOptionItem = {
   badge?: string;
 };
 
+const WS_URLS = [
+  'wss://api.derivws.com/trading/v1/options/ws/public',
+  'wss://ws.derivws.com/websockets/v3?app_id=1089',
+];
+
 const TRADE_OPTIONS: TradeOptionItem[] = [
   { id: 'over_under', label: 'Over/Under', section: 'Digits', category: 'Options', mode: 'OVER_UNDER' },
   { id: 'even_odd', label: 'Even/Odd', section: 'Digits', category: 'Options', mode: 'EVEN_ODD' },
@@ -70,7 +75,7 @@ export const ManualTrader: React.FC = () => {
   const [currency, setCurrency] = useState<string>('USD');
   const [ticks, setTicks] = useState<TickPoint[]>([]);
   const [pipSize, setPipSize] = useState<number>(2);
-  const [status, setStatus] = useState<string>('Connecting to live market...');
+  const [status, setStatus] = useState<string>('Connecting...');
   const [busy, setBusy] = useState<boolean>(false);
   const [scannerSync, setScannerSync] = useState<boolean>(true);
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
@@ -105,23 +110,26 @@ export const ManualTrader: React.FC = () => {
     let active = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let ws: WebSocket | null = null;
+    let urlIndex = 0;
 
     setTicks([]);
-    setStatus('Connecting to live market...');
+    setStatus('Connecting...');
 
     const connect = () => {
       if (!active) return;
-      const socket = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+      let opened = false;
+      const socket = new WebSocket(WS_URLS[urlIndex]);
       ws = socket;
 
       socket.onopen = () => {
         if (!active) return;
+        opened = true;
         setStatus('Live');
         socket.send(
           JSON.stringify({
             ticks_history: symbol,
-            count: 1000,
             end: 'latest',
+            count: 1000,
             style: 'ticks',
             subscribe: 1,
           })
@@ -168,8 +176,13 @@ export const ManualTrader: React.FC = () => {
         }
       };
 
+      socket.onerror = () => {
+        if (active) setStatus('Connection error');
+      };
+
       socket.onclose = () => {
         if (!active) return;
+        if (!opened) urlIndex = (urlIndex + 1) % WS_URLS.length;
         setStatus('Reconnecting...');
         reconnectTimer = setTimeout(connect, 2000);
       };
