@@ -118,37 +118,47 @@
         <div id="popup_root" class="popup-root"></div>
         <div id="root"></div>
 
-        <!-- DOM Tab Label Override ('Free Bots') & Splash Dismiss -->
+        <!-- Safe Tab Label ('Free Bots') & Splash Dismiss -->
         <script>
             (function () {
                 var TARGET_LABEL = 'Free Bots';
+                var isRenaming = false;
 
-                function renameInScope(scopeNode) {
-                    if (!scopeNode) return;
-                    var walker = document.createTreeWalker(scopeNode, NodeFilter.SHOW_TEXT, null, false);
-                    var node;
-                    while ((node = walker.nextNode())) {
-                        var text = node.nodeValue ? node.nodeValue.trim().toLowerCase() : '';
-                        if (text === 'trading bots' || text === 'free bot' || text === 'free bots') {
-                            node.nodeValue = TARGET_LABEL;
+                function renameMatchingText(scopeNode) {
+                    if (!scopeNode || isRenaming) return;
+                    isRenaming = true;
+                    try {
+                        var walker = document.createTreeWalker(scopeNode, NodeFilter.SHOW_TEXT, null);
+                        var node;
+                        while ((node = walker.nextNode())) {
+                            if (!node.nodeValue) continue;
+                            var normalized = node.nodeValue.trim().toLowerCase();
+                            if (
+                                (normalized === 'trading bots' ||
+                                    normalized === 'free bot' ||
+                                    normalized === 'free bots') &&
+                                node.nodeValue.trim() !== TARGET_LABEL
+                            ) {
+                                node.nodeValue = node.nodeValue.replace(node.nodeValue.trim(), TARGET_LABEL);
+                            }
                         }
+                    } finally {
+                        isRenaming = false;
                     }
                 }
 
-                // 1. Safely rename the Trading Bots tab to "Free Bots" in the DOM
                 function updateFreeBotTabLabel() {
                     var tab = document.getElementById('id-trading-bots');
                     if (tab) {
-                        renameInScope(tab);
+                        renameMatchingText(tab);
                         return;
                     }
                     var root = document.getElementById('root');
-                    if (root) {
-                        renameInScope(root);
+                    if (root && root.children.length > 0) {
+                        renameMatchingText(root);
                     }
                 }
 
-                // 2. Dismiss splash screen once React renders inside #root
                 function hideSplash() {
                     var splash = document.getElementById('mgh-splash');
                     if (splash && !splash.classList.contains('mgh-hidden')) {
@@ -161,18 +171,18 @@
                     }
                 }
 
+                var rootEl = document.getElementById('root') || document.body;
                 var observer = new MutationObserver(function () {
-                    updateFreeBotTabLabel();
                     var root = document.getElementById('root');
                     if (root && root.children.length > 0) {
                         hideSplash();
+                        updateFreeBotTabLabel();
                     }
                 });
 
-                observer.observe(document.documentElement, {
+                observer.observe(rootEl, {
                     childList: true,
                     subtree: true,
-                    characterData: true,
                 });
 
                 document.addEventListener('DOMContentLoaded', updateFreeBotTabLabel);
@@ -180,7 +190,6 @@
                     updateFreeBotTabLabel();
                     setTimeout(hideSplash, 800);
                 });
-                // Fallback safety timer so splash screen never stays stuck
                 setTimeout(hideSplash, 3500);
             })();
         </script>
