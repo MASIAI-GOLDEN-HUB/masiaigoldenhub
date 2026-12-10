@@ -1,4 +1,4 @@
-useEffect(() => {
+React.useEffect(() => {
         let active = true;
         let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
         let ws: WebSocket | null = null;
