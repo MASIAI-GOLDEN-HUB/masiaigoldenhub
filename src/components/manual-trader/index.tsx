@@ -11,6 +11,11 @@ export interface MasiaiScannerSignal {
   confidence?: number;
 }
 
+const getLastDigit = (quote: number | string, decimals: number): number => {
+  const fixed = Number(quote).toFixed(Math.max(0, decimals));
+  return Number(fixed.slice(-1)) || 0;
+};
+
 export const ManualTrader: React.FC = () => {
   const [symbol, setSymbol] = useState('1HZ100V');
   const [contractType, setContractType] = useState<'DIGITOVER' | 'DIGITUNDER' | 'DIGITMATCH' | 'DIGITDIFF'>('DIGITOVER');
@@ -25,42 +30,89 @@ export const ManualTrader: React.FC = () => {
 
   const rollingDigitsRef = useRef<number[]>([]);
   const lastAutoTriggerRef = useRef<number>(0);
+  const pipSizeRef = useRef<number>(2);
 
   useEffect(() => {
-    const ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ ticks_history: symbol, count: 1000, end: 'latest', style: 'ticks' }));
-      ws.send(JSON.stringify({ ticks: symbol, subscribe: 1 }));
-    };
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      if (data.msg_type === 'history' && Array.isArray(data.history?.prices)) {
-        const counts = Array(10).fill(0);
-        const digits: number[] = [];
-        (data.history.prices as number[]).forEach((p) => {
-          const d = Number(Number(p).toFixed(2).slice(-1));
-          counts[d] += 1;
-          digits.push(d);
-        });
-        rollingDigitsRef.current = digits.slice(-1000);
-        setDigitCounts(counts);
-      } else if (data.msg_type === 'tick' && data.tick) {
-        const priceStr = Number(data.tick.quote).toFixed(2);
-        const d = Number(priceStr.slice(-1));
-        setLastPrice(priceStr);
-        setDigitCounts((prev) => {
-          const next = [...prev];
-          if (rollingDigitsRef.current.length >= 1000) {
-            const oldest = rollingDigitsRef.current.shift();
-            if (oldest !== undefined && next[oldest] > 0) next[oldest] -= 1;
+    let active = true;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let ws: WebSocket | null = null;
+
+    const connect = () => {
+      if (!active) return;
+      const socket = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+      ws = socket;
+
+      socket.onopen = () => {
+        if (!active) return;
+        socket.send(JSON.stringify({ ticks_history: symbol, count: 1000, end: 'latest', style: 'ticks' }));
+        socket.send(JSON.stringify({ ticks: symbol, subscribe: 1 }));
+      };
+
+      socket.onmessage = (event) => {
+        if (!active) return;
+        try {
+          const data = JSON.parse(event.data);
+          if (typeof data.pip_size === 'number') {
+            pipSizeRef.current = data.pip_size;
+          } else if (typeof data.tick?.pip_size === 'number') {
+            pipSizeRef.current = data.tick.pip_size;
           }
-          rollingDigitsRef.current.push(d);
-          next[d] = (next[d] || 0) + 1;
-          return next;
-        });
+
+          const decimals = pipSizeRef.current;
+
+          if (data.msg_type === 'history' && Array.isArray(data.history?.prices)) {
+            const counts = Array(10).fill(0);
+            const digits: number[] = [];
+            (data.history.prices as (number | string)[]).forEach((p) => {
+              const d = getLastDigit(p, decimals);
+              counts[d] += 1;
+              digits.push(d);
+            });
+            const trimmed = digits.slice(-1000);
+            rollingDigitsRef.current = trimmed;
+            const trimmedCounts = Array(10).fill(0);
+            trimmed.forEach((d) => {
+              trimmedCounts[d] += 1;
+            });
+            setDigitCounts(trimmedCounts);
+            if (data.history.prices.length > 0) {
+              setLastPrice(Number(data.history.prices[data.history.prices.length - 1]).toFixed(Math.max(0, decimals)));
+            }
+          } else if (data.msg_type === 'tick' && data.tick?.quote !== undefined) {
+            const priceStr = Number(data.tick.quote).toFixed(Math.max(0, decimals));
+            const d = getLastDigit(data.tick.quote, decimals);
+            setLastPrice(priceStr);
+            setDigitCounts((prev) => {
+              const next = [...prev];
+              if (rollingDigitsRef.current.length >= 1000) {
+                const oldest = rollingDigitsRef.current.shift();
+                if (oldest !== undefined && next[oldest] > 0) next[oldest] -= 1;
+              }
+              rollingDigitsRef.current.push(d);
+              next[d] = (next[d] || 0) + 1;
+              return next;
+            });
+          }
+        } catch {
+          // ignore malformed frames
+        }
+      };
+
+      socket.onclose = () => {
+        if (!active) return;
+        reconnectTimer = setTimeout(connect, 2000);
+      };
+    };
+
+    connect();
+
+    return () => {
+      active = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        ws.close();
       }
     };
-    return () => ws.close();
   }, [symbol]);
 
   const runTrade = async (params: {
@@ -281,3 +333,5 @@ export const ManualTrader: React.FC = () => {
     </div>
   );
 };
+
+export default ManualTrader;
