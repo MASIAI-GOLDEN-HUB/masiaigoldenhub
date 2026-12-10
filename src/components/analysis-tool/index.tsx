@@ -306,7 +306,10 @@ const AnalysisTool = () => {
                     <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                         <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Even</div>
                         <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
-                            {stats.evenCount} <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>({stats.evenPct.toFixed(1)}%)</span>
+                            {stats.evenCount}{' '}
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>
+                                ({stats.evenPct.toFixed(1)}%)
+                            </span>
                         </div>
                         <div style={{ height: '8px', borderRadius: '999px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
                             <div style={{ width: `${stats.evenPct}%`, height: '100%', backgroundColor: '#16a34a' }} />
@@ -316,7 +319,10 @@ const AnalysisTool = () => {
                     <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                         <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Odd</div>
                         <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
-                            {stats.oddCount} <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>({stats.oddPct.toFixed(1)}%)</span>
+                            {stats.oddCount}{' '}
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>
+                                ({stats.oddPct.toFixed(1)}%)
+                            </span>
                         </div>
                         <div style={{ height: '8px', borderRadius: '999px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
                             <div style={{ width: `${stats.oddPct}%`, height: '100%', backgroundColor: '#ef4444' }} />
@@ -370,6 +376,70 @@ const AnalysisTool = () => {
                     <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                         <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Under (&lt;{barrier})</div>
                         <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
-                            {stats.underCount} <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>({stats.underPct.toFixed(1)}%)</span>
+                            {stats.underCount}{' '}
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>
+                                ({stats.underPct.toFixed(1)}%)
+                            </span>
                         </div>
-                        <div style={{ height: '
+                        <div style={{ height: '8px', borderRadius: '999px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
+                            <div style={{ width: `${stats.underPct}%`, height: '100%', backgroundColor: '#16a34a' }} />
+                        </div>
+                    </div>
+
+                    <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Equal (={barrier})</div>
+                        <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                            {stats.equalCount}{' '}
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>
+                                ({stats.equalPct.toFixed(1)}%)
+                            </span>
+                        </div>
+                        <div style={{ height: '8px', borderRadius: '999px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
+                            <div style={{ width: `${stats.equalPct}%`, height: '100%', backgroundColor: '#64748b' }} />
+                        </div>
+                    </div>
+
+                    <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Over (&gt;{barrier})</div>
+                        <div style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0' }}>
+                            {stats.overCount}{' '}
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>
+                                ({stats.overPct.toFixed(1)}%)
+                            </span>
+                        </div>
+                        <div style={{ height: '8px', borderRadius: '999px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
+                            <div style={{ width: `${stats.overPct}%`, height: '100%', backgroundColor: '#ef4444' }} />
+                        </div>
+                    </div>
+                </div>
+
+                <div style={{ marginTop: '12px' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>Recent U/=/O</div>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        {stats.recentOU.map((item, idx) => (
+                            <span
+                                key={idx}
+                                style={{
+                                    width: '26px',
+                                    height: '26px',
+                                    borderRadius: '50%',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    color: '#ffffff',
+                                    backgroundColor: item === 'U' ? '#16a34a' : item === 'O' ? '#ef4444' : '#64748b',
+                                }}
+                            >
+                                {item}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default AnalysisTool;
