@@ -19,78 +19,20 @@
         <meta charset="UTF-8" />
         <link rel="icon" type="image/svg+xml" href="<%= assetPrefix %>/deriv-logo.svg" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-        <meta name="title" content="Masiai Golden Hub | Automated Trading & Digit Analysis" />
+        <meta name="title" content="Automate Your Trades | Deriv Bot" />
         <meta
             name="description"
-            content="Masiai Golden Hub — Automated Deriv trading bots, real-time Dcircles digit analysis, signals, and smart risk management tools."
+            content="Import your current bot or learn how to create a trading bot from scratch with our detailed guides, FAQs, and tutorials. Start with a quick strategy!"
         />
-        <meta property="og:title" content="Masiai Golden Hub" />
+        <meta property="og:title" content="Deriv Bot" />
         <meta
             property="og:description"
-            content="Masiai Golden Hub — Automated Deriv trading bots, real-time Dcircles digit analysis, signals, and smart risk management tools."
+            content="Import your current bot or learn how to create a trading bot from scratch with our detailed guides, FAQs, and tutorials. Start with a quick strategy!"
         />
-        <title>Masiai Golden Hub | Automated Trading & Digit Analysis</title>
+        <title>Automate Your Trades | Deriv Bot</title>
         <style>
             :root {
                 font-size: 62.5%;
-            }
-
-            /* Masiai Golden Hub Splash Screen */
-            #mgh-splash {
-                position: fixed;
-                inset: 0;
-                z-index: 999999;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                background: radial-gradient(circle at center, #181c27 0%, #0b0e14 100%);
-                color: #ffffff;
-                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                transition: opacity 0.45s ease, visibility 0.45s ease;
-            }
-
-            #mgh-splash.mgh-hidden {
-                opacity: 0;
-                visibility: hidden;
-                pointer-events: none;
-            }
-
-            .mgh-ring {
-                width: 64px;
-                height: 64px;
-                border-radius: 50%;
-                border: 3px solid rgba(212, 175, 55, 0.2);
-                border-top-color: #f5c542;
-                animation: mgh-spin 0.9s linear infinite;
-                margin-bottom: 20px;
-                box-shadow: 0 0 24px rgba(245, 197, 66, 0.25);
-            }
-
-            .mgh-title {
-                font-size: 2.2rem;
-                font-weight: 800;
-                letter-spacing: 0.14em;
-                text-transform: uppercase;
-                background: linear-gradient(90deg, #f5c542, #fff1b8, #d4af37);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-                margin: 0 0 8px 0;
-                text-align: center;
-            }
-
-            .mgh-subtitle {
-                font-size: 1.3rem;
-                color: #9aa4b2;
-                letter-spacing: 0.06em;
-                margin: 0;
-                text-align: center;
-            }
-
-            @keyframes mgh-spin {
-                to {
-                    transform: rotate(360deg);
-                }
             }
         </style>
     </head>
@@ -107,93 +49,9 @@
         ></noscript>
         <!-- End Google Tag Manager (noscript) -->
 
-        <!-- Branded Splash Screen -->
-        <div id="mgh-splash" aria-label="Loading Masiai Golden Hub">
-            <div class="mgh-ring"></div>
-            <h1 class="mgh-title">MASIAI GOLDEN HUB</h1>
-            <p class="mgh-subtitle">Loading Trading Suite &amp; Digit Analysis...</p>
-        </div>
-
         <div id="modal_root" class="modal-root"></div>
         <div id="popup_root" class="popup-root"></div>
         <div id="root"></div>
-
-        <!-- Safe Tab Label ('Free Bots') & Splash Dismiss -->
-        <script>
-            (function () {
-                var TARGET_LABEL = 'Free Bots';
-                var isRenaming = false;
-
-                function renameMatchingText(scopeNode) {
-                    if (!scopeNode || isRenaming) return;
-                    isRenaming = true;
-                    try {
-                        var walker = document.createTreeWalker(scopeNode, NodeFilter.SHOW_TEXT, null);
-                        var node;
-                        while ((node = walker.nextNode())) {
-                            if (!node.nodeValue) continue;
-                            var normalized = node.nodeValue.trim().toLowerCase();
-                            if (
-                                (normalized === 'trading bots' ||
-                                    normalized === 'free bot' ||
-                                    normalized === 'free bots') &&
-                                node.nodeValue.trim() !== TARGET_LABEL
-                            ) {
-                                node.nodeValue = node.nodeValue.replace(node.nodeValue.trim(), TARGET_LABEL);
-                            }
-                        }
-                    } finally {
-                        isRenaming = false;
-                    }
-                }
-
-                function updateFreeBotTabLabel() {
-                    var tab = document.getElementById('id-trading-bots');
-                    if (tab) {
-                        renameMatchingText(tab);
-                        return;
-                    }
-                    var root = document.getElementById('root');
-                    if (root && root.children.length > 0) {
-                        renameMatchingText(root);
-                    }
-                }
-
-                function hideSplash() {
-                    var splash = document.getElementById('mgh-splash');
-                    if (splash && !splash.classList.contains('mgh-hidden')) {
-                        splash.classList.add('mgh-hidden');
-                        setTimeout(function () {
-                            if (splash && splash.parentNode) {
-                                splash.parentNode.removeChild(splash);
-                            }
-                        }, 500);
-                    }
-                }
-
-                var rootEl = document.getElementById('root') || document.body;
-                var observer = new MutationObserver(function () {
-                    var root = document.getElementById('root');
-                    if (root && root.children.length > 0) {
-                        hideSplash();
-                        updateFreeBotTabLabel();
-                    }
-                });
-
-                observer.observe(rootEl, {
-                    childList: true,
-                    subtree: true,
-                });
-
-                document.addEventListener('DOMContentLoaded', updateFreeBotTabLabel);
-                window.addEventListener('load', function () {
-                    updateFreeBotTabLabel();
-                    setTimeout(hideSplash, 800);
-                });
-                setTimeout(hideSplash, 3500);
-            })();
-        </script>
-
         <!-- LiveChat script -->
         <script type="text/javascript" defer>
             window.__lc = window.__lc || {};

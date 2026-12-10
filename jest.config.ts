@@ -198,8 +198,11 @@ const config: Config = {
     },
 
     // An array of regexp pattern strings that are matched against all source file paths, matched files will skip transformation
-    // react-router@8 ships ESM-only; force babel-jest to transform it (and its cookie-es dep).
-    transformIgnorePatterns: ['/node_modules/(?!(@deriv-com/ui|react-router|cookie-es)/)'],
+    // react-router@8 ships ESM-only; force babel-jest to transform it and its ESM deps
+    // (cookie-es, and @remix-run/route-pattern added in 8.5.1).
+    transformIgnorePatterns: [
+        '/node_modules/(?!(@deriv-com/ui|react-router|cookie-es|@remix-run/route-pattern)/)',
+    ],
 
     // An array of regexp pattern strings that are matched against all modules before the module loader will automatically return a mock for them
     // unmockedModulePathPatterns: undefined,

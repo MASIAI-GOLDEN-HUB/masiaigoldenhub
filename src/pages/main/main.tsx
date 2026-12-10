@@ -42,54 +42,10 @@ import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
 import RunStrategy from '../dashboard/run-strategy';
-import TabScroll from '@/components/tab-scroll';
 import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
-const AnalysisTool = lazy(() => import('@/components/analysis-tool'));
-const BulkTrader = lazy(() => import('@/components/bulk-trader'));
-const TradingBots = lazy(() => import('@/components/trading-bots'));
 const Tutorial = lazy(() => import('../tutorials'));
-const TradingViewTab = lazy(() =>
-    import('@/components/trading-view').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>Masiai Golden Hub — TradingView</h3>
-                <p>Chart feed ready on 1HZ75V, R_75, R_100, EUR/USD, and Gold.</p>
-            </div>
-        ),
-    }))
-);
-const ProAITab = lazy(() =>
-    import('@/components/pro-ai').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>Pro AI Signal Engine</h3>
-                <p>Monitors Over/Under &amp; digit streak probabilities with 1:3 R:R &amp; Martingale risk controls.</p>
-            </div>
-        ),
-    }))
-);
-const ManualTraderTab = lazy(() =>
-    import('@/components/manual-trader').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>Manual Trader</h3>
-                <p>Quick Over/Under &amp; barrier execution panel for synthetic indices and forex.</p>
-            </div>
-        ),
-    }))
-);
-const AIScannerTab = lazy(() =>
-    import('@/components/ai-scanner').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>AI Market Scanner</h3>
-                <p>Scans live tick distributions and highlights 2nd-least digits and breakout setups.</p>
-            </div>
-        ),
-    }))
-);
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
@@ -122,58 +78,66 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = [
-        'dashboard',
-        'bot_builder',
-        'chart',
-        'tutorial',
-        'trading_bots',
-        'bulk_trader',
-        'analysis_tool',
-        'trading_view',
-        'pro_ai',
-        'manual_trader',
-        'ai_scanner',
-    ];
+    const hash = ['dashboard', 'bot_builder', 'chart', 'tutorial'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
     const [left_tab_shadow, setLeftTabShadow] = useState<boolean>(false);
     const [right_tab_shadow, setRightTabShadow] = useState<boolean>(false);
 
+    // Trade type modal state
     const [tradeTypeModalState, setTradeTypeModalState] = useState(getModalState());
 
+    /**
+     * Helper function to get modal props with enhanced type safety and clear documentation
+     *
+     * Props serve distinct purposes:
+     * - current_trade_type: Technical identifier for API/internal use (format: "category/type")
+     * - current_trade_type_display_name: Human-readable name for UI display
+     *
+     * This separation ensures proper data flow between technical systems and user interface
+     */
     const getTradeTypeModalProps = () => {
         const { tradeTypeData } = tradeTypeModalState;
 
         return {
             is_visible: tradeTypeModalState.isVisible,
             trade_type_display_name: tradeTypeData?.displayName || '',
+
+            // Technical identifier for internal/API use (e.g., "callput/callput")
+            // Used by backend systems and technical integrations
             current_trade_type: tradeTypeData?.currentTradeType
                 ? `${tradeTypeData.currentTradeType.tradeTypeCategory}/${tradeTypeData.currentTradeType.tradeType}`
                 : 'N/A',
+
+            // Human-readable display name for UI (e.g., "Rise/Fall")
+            // Used for user-facing text and modal content
             current_trade_type_display_name: tradeTypeData?.currentTradeTypeDisplayName || 'N/A',
+
             onConfirm: handleTradeTypeConfirm,
             onCancel: handleTradeTypeCancel,
         };
     };
 
+    // App Builder embeds the bot at /bot/preview — open the bot builder there by
+    // default (instead of the dashboard) when no explicit #tab hash is present.
     const is_preview_mode = window.location.pathname.includes('/preview');
     let tab_value: number | string = active_tab;
     const GetHashedValue = (tab: number) => {
         tab_value = location.hash?.split('#')[1];
         if (!tab_value) return is_preview_mode ? BOT_BUILDER : tab;
-        const idx = hash.indexOf(String(tab_value));
-        return idx >= 0 ? idx : tab;
+        return Number(hash.indexOf(String(tab_value)));
     };
     const active_hash_tab = GetHashedValue(active_tab);
 
+    // Set up modal state change listener
     React.useEffect(() => {
         setModalStateChangeCallback(new_state => {
             setTradeTypeModalState(new_state);
         });
     }, [is_loading]);
 
+    // Reset URL parameter processing when location changes
     React.useEffect(() => {
         resetUrlParamProcessing();
     }, [location.search]);
@@ -184,32 +148,34 @@ const AppWrapper = observer(() => {
 
         const observer_dashboard = new window.IntersectionObserver(
             ([entry]) => {
-                setLeftTabShadow(!entry?.isIntersecting);
+                if (entry.isIntersecting) {
+                    setLeftTabShadow(false);
+                    return;
+                }
+                setLeftTabShadow(true);
             },
             {
                 root: null,
-                threshold: 0.5,
+                threshold: 0.5, // set offset 0.1 means trigger if atleast 10% of element in viewport
             }
         );
 
         const observer_tutorial = new window.IntersectionObserver(
             ([entry]) => {
-                setRightTabShadow(!entry?.isIntersecting);
+                if (entry.isIntersecting) {
+                    setRightTabShadow(false);
+                    return;
+                }
+                setRightTabShadow(true);
             },
             {
                 root: null,
-                threshold: 0.5,
+                threshold: 0.5, // set offset 0.1 means trigger if atleast 10% of element in viewport
             }
         );
-
-        if (el_dashboard) observer_dashboard.observe(el_dashboard);
-        if (el_tutorial) observer_tutorial.observe(el_tutorial);
-
-        return () => {
-            observer_dashboard.disconnect();
-            observer_tutorial.disconnect();
-        };
-    }, []);
+        observer_dashboard.observe(el_dashboard);
+        observer_tutorial.observe(el_tutorial);
+    });
 
     React.useEffect(() => {
         if (connectionStatus !== CONNECTION_STATUS.OPENED) {
@@ -223,6 +189,7 @@ const AppWrapper = observer(() => {
         }
     }, [clear, connectionStatus, setWebSocketState, stopBot]);
 
+    // Update tab shadows height to match bot builder height
     const updateTabShadowsHeight = () => {
         const botBuilderEl = document.getElementById('id-bot-builder');
         const leftShadow = document.querySelector('.tabs-shadow--left') as HTMLElement;
@@ -238,36 +205,50 @@ const AppWrapper = observer(() => {
     React.useEffect(() => {
         let pollTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
+        // Handle URL trade type parameters when switching to Bot Builder tab
         if (active_tab === BOT_BUILDER) {
+            // Use requestAnimationFrame to ensure Blockly workspace is fully initialized
             requestAnimationFrame(() => {
+                // Disable automatic URL parameter application to prevent changes before modal
                 disableUrlParameterApplication();
+
+                // Set up listener for manual trade type changes (only once)
                 setupTradeTypeChangeListener();
 
+                // Create unified handler for both immediate and delayed execution
                 const handleTradeTypeModal = () => {
                     checkAndShowTradeTypeModal(
+                        // onConfirm: Changes are now handled by the modal component
                         () => {
+                            // Re-enable URL parameter application for future parameters
                             enableUrlParameterApplication();
                         },
+                        // onCancel: URL parameter removal is now handled by the modal component
                         () => {}
                     );
                 };
 
+                // Wait for Blockly to finish loading before checking for URL parameters
                 if (!blockly_store.is_loading) {
+                    // Blockly is loaded, but add longer delay to ensure workspace is fully initialized
+                    // and trade type fields are populated
                     setTimeout(() => {
                         handleTradeTypeModal();
                     }, 500);
                 } else {
+                    // Blockly is still loading, wait for it to finish with optimized polling
                     let pollAttempts = 0;
-                    const maxPollAttempts = 10;
+                    const maxPollAttempts = 10; // Maximum 5 seconds (10 * 500ms) - optimized performance
 
                     const checkBlocklyLoaded = () => {
                         if (!blockly_store.is_loading) {
                             handleTradeTypeModal();
-                            return;
+                            return; // Exit polling once loaded
                         }
 
                         if (pollAttempts < maxPollAttempts) {
                             pollAttempts++;
+                            // Use 500ms intervals for better performance (5x improvement from 100ms)
                             pollTimeoutId = setTimeout(checkBlocklyLoaded, 500);
                         } else {
                             console.warn(
@@ -281,6 +262,7 @@ const AppWrapper = observer(() => {
             });
         }
 
+        // Cleanup function to prevent memory leaks
         return () => {
             if (pollTimeoutId) {
                 clearTimeout(pollTimeoutId);
@@ -290,6 +272,7 @@ const AppWrapper = observer(() => {
     }, [active_tab, is_loading]);
 
     React.useEffect(() => {
+        // Run on mount and when active tab changes
         updateTabShadowsHeight();
 
         if (is_open) {
@@ -300,6 +283,7 @@ const AppWrapper = observer(() => {
             if (!isDesktop) handleTabChange(Number(active_hash_tab));
             init_render.current = false;
         } else {
+            // Preserve URL parameters when navigating
             const currentSearch = window.location.search;
             navigate(`${currentSearch}#${hash[active_tab] || hash[0]}`);
         }
@@ -307,6 +291,7 @@ const AppWrapper = observer(() => {
             setActiveTour('');
         }
 
+        // Prevent scrolling when tutorial tab is active (only on mobile)
         const mainElement = document.querySelector('.main__container');
         if (active_tab === DBOT_TABS.TUTORIAL && !isDesktop) {
             document.body.style.overflow = 'hidden';
@@ -314,10 +299,9 @@ const AppWrapper = observer(() => {
                 mainElement.classList.add('no-scroll');
             }
         } else {
-            document.body.style.overflow = 'auto';
+            document.body.style.overflow = '';
             if (mainElement instanceof HTMLElement) {
                 mainElement.classList.remove('no-scroll');
-                mainElement.style.overflowY = 'auto';
             }
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,14 +322,16 @@ const AppWrapper = observer(() => {
         }, 100);
 
         return () => {
-            clearTimeout(trashcan_init_id);
+            clearTimeout(trashcan_init_id); // Clear the timeout on unmount
         };
         //eslint-disable-next-line react-hooks/exhaustive-deps
     }, [active_tab, is_drawer_open]);
 
-    React.useEffect(() => {
+    useEffect(() => {
         let timer: ReturnType<typeof setTimeout>;
         if (dashboard_strategies.length > 0) {
+            // Needed to pass this to the Callback Queue as on tab changes
+            // document title getting override by 'Bot | Deriv' only
             timer = setTimeout(() => {
                 updateWorkspaceName();
             });
@@ -370,6 +356,7 @@ const AppWrapper = observer(() => {
         [active_tab]
     );
 
+    // [AI]
     const handleLoginGeneration = async () => {
         const oauthUrl = await generateOAuthURL();
         if (oauthUrl) {
@@ -378,15 +365,14 @@ const AppWrapper = observer(() => {
             console.error('Failed to generate OAuth URL');
         }
     };
-
+    // [/AI]
     return (
         <React.Fragment>
-            <div className='main' style={{ overflowY: 'auto', maxHeight: '100vh' }}>
+            <div className='main'>
                 <div
                     className={classNames('main__container', {
                         'main__container--active': active_tour && active_tab === DASHBOARD && !isDesktop,
                     })}
-                    style={{ overflowY: 'auto' }}
                 >
                     <div>
                         {!isDesktop && left_tab_shadow && <span className='tabs-shadow tabs-shadow--left' />}{' '}
@@ -405,56 +391,6 @@ const AppWrapper = observer(() => {
                                 id='id-dbot-dashboard'
                             >
                                 <Dashboard handleTabChange={handleTabChange} />
-                                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '20px 16px 32px' }}>
-                                    <a
-                                        href='https://wa.me/254768233459'
-                                        target='_blank'
-                                        rel='noopener noreferrer'
-                                        aria-label='WhatsApp Direct'
-                                        title='WhatsApp Direct (+254768233459)'
-                                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '38px', height: '38px', borderRadius: '9999px', backgroundColor: '#25D366', color: '#ffffff', textDecoration: 'none' }}
-                                    >
-                                        <svg viewBox='0 0 24 24' width='18' height='18' fill='currentColor' aria-hidden='true'>
-                                            <path d='M12.04 2C6.58 2 2.15 6.43 2.15 11.89c0 1.75.46 3.45 1.33 4.96L2 22l5.3-1.39a9.84 9.84 0 0 0 4.74 1.2h.01c5.46 0 9.89-4.43 9.89-9.89 0-2.64-1.03-5.12-2.9-6.99A9.82 9.82 0 0 0 12.04 2Zm5.77 14.02c-.24.68-1.4 1.3-1.92 1.38-.49.08-1.12.11-1.81-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.8-4.17-4.94-4.37-.15-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.59-.36.79-.36.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.58.82 2 .89 2.15.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.2-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.15.49.22.56.34.07.12.07.7-.17 1.38Z' />
-                                        </svg>
-                                    </a>
-                                    <a
-                                        href='https://chat.whatsapp.com/BfGJlsIUobMEzw9PJjxkCQ?s=cl&p=a&iam=2'
-                                        target='_blank'
-                                        rel='noopener noreferrer'
-                                        aria-label='WhatsApp Group'
-                                        title='WhatsApp Group'
-                                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '38px', height: '38px', borderRadius: '9999px', backgroundColor: '#128C7E', color: '#ffffff', textDecoration: 'none' }}
-                                    >
-                                        <svg viewBox='0 0 24 24' width='18' height='18' fill='currentColor' aria-hidden='true'>
-                                            <path d='M16 11a2.5 2.5 0 1 0-2.5-2.5A2.5 2.5 0 0 0 16 11Zm-7 0a2.5 2.5 0 1 0-2.5-2.5A2.5 2.5 0 0 0 9 11Zm7 1.5c-1.73 0-5 0.87-5 2.6V17h10v-1.9c0-1.73-3.27-2.6-5-2.6Zm-7 .2c-.74 0-1.63.13-2.5.42C4.57 13.76 3 14.52 3 15.6V17h6v-1.9c0-.8.39-1.52 1.04-2.1-.35-.1-.7-.2-1.04-.3Z' />
-                                        </svg>
-                                    </a>
-                                    <a
-                                        href='https://t.me/Masiai_ke'
-                                        target='_blank'
-                                        rel='noopener noreferrer'
-                                        aria-label='Telegram'
-                                        title='Telegram (@Masiai_ke)'
-                                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '38px', height: '38px', borderRadius: '9999px', backgroundColor: '#229ED9', color: '#ffffff', textDecoration: 'none' }}
-                                    >
-                                        <svg viewBox='0 0 24 24' width='18' height='18' fill='currentColor' aria-hidden='true'>
-                                            <path d='M21.43 4.56a1.1 1.1 0 0 0-1.12-.18L3.25 10.95a1.1 1.1 0 0 0 .06 2.08l4.35 1.36 1.64 5.25a1.1 1.1 0 0 0 1.86.44l2.45-2.51 4.52 3.31a1.1 1.1 0 0 0 1.73-.67L22 5.65a1.1 1.1 0 0 0-.57-1.09ZM9.56 14.95l8.42-7.61-6.93 8.85-.27 3.03-1.22-4.27Z' />
-                                        </svg>
-                                    </a>
-                                    <a
-                                        href='https://instagram.com/masiai_golden1'
-                                        target='_blank'
-                                        rel='noopener noreferrer'
-                                        aria-label='Instagram'
-                                        title='Instagram (@masiai_golden1)'
-                                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '38px', height: '38px', borderRadius: '9999px', background: 'linear-gradient(45deg, #F58529, #DD2A7B, #8134AF)', color: '#ffffff', textDecoration: 'none' }}
-                                    >
-                                        <svg viewBox='0 0 24 24' width='18' height='18' fill='currentColor' aria-hidden='true'>
-                                            <path d='M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2Zm0 1.8A3.95 3.95 0 0 0 3.8 7.75v8.5a3.95 3.95 0 0 0 3.95 3.95h8.5a3.95 3.95 0 0 0 3.95-3.95v-8.5a3.95 3.95 0 0 0-3.95-3.95h-8.5Zm8.93 1.35a1.13 1.13 0 1 1 0 2.26 1.13 1.13 0 0 1 0-2.26ZM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 1.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z' />
-                                        </svg>
-                                    </a>
-                                </div>
                             </div>
                             <div
                                 label={
@@ -516,127 +452,6 @@ const AppWrapper = observer(() => {
                                     </Suspense>
                                 </div>
                             </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Free bots' />
-                                    </>
-                                }
-                                id='id-trading-bots'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading bots...')} />}>
-                                    <TradingBots onLoaded={() => handleTabChange(DBOT_TABS.BOT_BUILDER)} />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Bulk Trader' />
-                                    </>
-                                }
-                                id='id-bulk-trader'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading bulk trader...')} />}>
-                                    <BulkTrader />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Analysis Tool' />
-                                    </>
-                                }
-                                id='id-analysis-tool'
-                            >
-                                <TabScroll><Suspense
-                                    fallback={<ChunkLoader message={localize('Please wait, loading analysis tool...')} />}
-                                >
-                                    <AnalysisTool />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='TradingView' />
-                                    </>
-                                }
-                                id='id-trading-view'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading TradingView...')} />}>
-                                    <TradingViewTab symbol='1HZ75V' theme='dark' />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedObjectsColumnCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Pro AI' />
-                                    </>
-                                }
-                                id='id-pro-ai'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading Pro AI...')} />}>
-                                    <ProAITab />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Manual Trader' />
-                                    </>
-                                }
-                                id='id-manual-trader'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading Manual Trader...')} />}>
-                                    <ManualTraderTab />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='AI Scanner' />
-                                    </>
-                                }
-                                id='id-ai-scanner'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading AI Scanner...')} />}>
-                                    <AIScannerTab />
-                                </Suspense></TabScroll>
-                            </div>
                         </Tabs>
                         {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
                     </div>
@@ -661,10 +476,29 @@ const AppWrapper = observer(() => {
                 onCancel={onCancelButtonClick}
                 onClose={onCloseDialog}
                 onConfirm={onOkButtonClick || onCloseDialog}
+                portal_element_id='modal_root'
+                title={title}
+                login={handleLoginGeneration}
+                dismissable={dismissable} // Prevents closing on outside clicks
+                is_closed_on_cancel={is_closed_on_cancel}
             >
                 {message}
             </Dialog>
-            <TradeTypeConfirmationModal {...getTradeTypeModalProps()} />
+
+            {/* Trade Type Confirmation Modal */}
+            {(() => {
+                const modalProps = getTradeTypeModalProps();
+                return (
+                    <TradeTypeConfirmationModal
+                        is_visible={modalProps.is_visible}
+                        trade_type_display_name={modalProps.trade_type_display_name}
+                        current_trade_type={modalProps.current_trade_type}
+                        current_trade_type_display_name={modalProps.current_trade_type_display_name}
+                        onConfirm={modalProps.onConfirm}
+                        onCancel={modalProps.onCancel}
+                    />
+                );
+            })()}
         </React.Fragment>
     );
 });
