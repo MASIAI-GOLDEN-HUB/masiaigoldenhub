@@ -661,3 +661,12 @@ const AppWrapper = observer(() => {
                 onCancel={onCancelButtonClick}
                 onClose={onCloseDialog}
                 onConfirm={onOkButtonClick || onCloseDialog}
+            >
+                {message}
+            </Dialog>
+            <TradeTypeConfirmationModal {...getTradeTypeModalProps()} />
+        </React.Fragment>
+    );
+});
+
+export default AppWrapper;
