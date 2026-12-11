@@ -6,6 +6,7 @@ import { botNotification } from '@/components/bot-notification/bot-notification'
 import useLiveChat from '@/components/chat/useLiveChat';
 import ChunkLoader from '@/components/loader/chunk-loader';
 import { getUrlBase } from '@/components/shared';
+import { TopBrandSearchBar } from '@/components/TopBrandSearchBar';
 import TransactionDetailsModal from '@/components/transaction-details';
 import { api_base, ApiHelpers, ServerTime } from '@/external/bot-skeleton';
 import { CONNECTION_STATUS } from '@/external/bot-skeleton/services/api/observables/connection-status-stream';
@@ -194,6 +195,7 @@ const AppContent = observer(() => {
                     <ThemeProvider theme={is_dark_mode_on ? 'dark' : 'light'}>
                         <BlocklyLoading />
                         <div className='bot-dashboard bot' data-testid='dt_bot_dashboard'>
+                            <TopBrandSearchBar />
                             <Audio />
                             <Main />
                             <BotBuilder />
