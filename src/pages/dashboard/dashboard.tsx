@@ -8,11 +8,18 @@ import { useDevice } from '@deriv-com/ui';
 import OnboardTourHandler from '../tutorials/dbot-tours/onboarding-tour';
 import Announcements from './announcements';
 import Cards from './cards';
-import InfoPanel from './info-panel';
 
 type TMobileIconGuide = {
     handleTabChange: (active_number: number) => void;
 };
+
+const SOCIAL_LINKS = [
+    { label: 'WhatsApp', href: 'https://whatsapp.com', bg: '#25D366', text: 'WA' },
+    { label: 'TikTok', href: 'https://tiktok.com', bg: '#111827', text: 'TT' },
+    { label: 'Telegram', href: 'https://t.me', bg: '#229ED9', text: 'TG' },
+    { label: 'Instagram', href: 'https://instagram.com', bg: '#E1306C', text: 'IG' },
+    { label: 'YouTube', href: 'https://youtube.com', bg: '#FF0000', text: 'YT' },
+];
 
 const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const { load_modal, dashboard, client, google_drive } = useStore();
@@ -39,18 +46,16 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                                 'tab__dashboard__header--listed': isDesktop && has_dashboard_strategies,
                             })}
                         >
-                            {!has_dashboard_strategies && (
-                                <Text
-                                    className='title'
-                                    as='h2'
-                                    color='prominent'
-                                    size={isDesktop ? 'sm' : 's'}
-                                    lineHeight='xxl'
-                                    weight='bold'
-                                >
-                                    {localize('Load or build your bot')}
-                                </Text>
-                            )}
+                            <Text
+                                className='title'
+                                as='h2'
+                                color='prominent'
+                                size={isDesktop ? 'sm' : 's'}
+                                lineHeight='xxl'
+                                weight='bold'
+                            >
+                                {localize('Load or build your bot')}
+                            </Text>
                             <Text
                                 as='p'
                                 color='prominent'
@@ -67,11 +72,66 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                                       )}
                             </Text>
                         </div>
+
                         <Cards has_dashboard_strategies={has_dashboard_strategies} is_mobile={!isDesktop} />
+
+                        <div
+                            style={{
+                                marginTop: '20px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '14px',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    padding: '8px 18px',
+                                    borderRadius: '999px',
+                                    fontSize: '12px',
+                                    fontWeight: 500,
+                                    background: client.is_logged_in
+                                        ? 'rgba(16, 185, 129, 0.14)'
+                                        : 'rgba(59, 130, 246, 0.14)',
+                                    color: client.is_logged_in ? '#047857' : '#1d4ed8',
+                                }}
+                            >
+                                {client.is_logged_in
+                                    ? localize('Connected to your account. Ready to trade.')
+                                    : localize('Not logged in. Log in to start trading and access all features.')}
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                {SOCIAL_LINKS.map(item => (
+                                    <a
+                                        key={item.label}
+                                        href={item.href}
+                                        target='_blank'
+                                        rel='noopener noreferrer'
+                                        aria-label={item.label}
+                                        title={item.label}
+                                        style={{
+                                            width: '32px',
+                                            height: '32px',
+                                            borderRadius: '999px',
+                                            backgroundColor: item.bg,
+                                            color: '#ffffff',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            fontSize: '10px',
+                                            fontWeight: 700,
+                                            textDecoration: 'none',
+                                        }}
+                                    >
+                                        {item.text}
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-            <InfoPanel />
             {active_tab === 0 && <OnboardTourHandler is_mobile={!isDesktop} />}
         </React.Fragment>
     );
