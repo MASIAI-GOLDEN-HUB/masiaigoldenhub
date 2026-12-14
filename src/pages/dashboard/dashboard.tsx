@@ -13,12 +13,13 @@ type TMobileIconGuide = {
     handleTabChange: (active_number: number) => void;
 };
 
+// Replace the YOUR... parts with your real links
 const SOCIAL_LINKS = [
-    { label: 'WhatsApp', href: 'https://whatsapp.com', bg: '#25D366', text: 'WA' },
-    { label: 'TikTok', href: 'https://tiktok.com', bg: '#111827', text: 'TT' },
-    { label: 'Telegram', href: 'https://t.me', bg: '#229ED9', text: 'TG' },
-    { label: 'Instagram', href: 'https://instagram.com', bg: '#E1306C', text: 'IG' },
-    { label: 'YouTube', href: 'https://youtube.com', bg: '#FF0000', text: 'YT' },
+    { label: 'WhatsApp', href: 'https://wa.me/YOURNUMBER', bg: '#25D366', icon: 'whatsapp' },
+    { label: 'TikTok', href: 'https://tiktok.com/@YOURPAGE', bg: '#111827', icon: 'tiktok' },
+    { label: 'Telegram', href: 'https://t.me/YOURCHANNEL', bg: '#229ED9', icon: 'telegram' },
+    { label: 'Instagram', href: 'https://instagram.com/YOURPAGE', bg: '#E1306C', icon: 'instagram' },
+    { label: 'YouTube', href: 'https://youtube.com/@YOURCHANNEL', bg: '#FF0000', icon: 'youtube' },
 ];
 
 const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
@@ -111,20 +112,24 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                                         aria-label={item.label}
                                         title={item.label}
                                         style={{
-                                            width: '32px',
-                                            height: '32px',
+                                            width: '36px',
+                                            height: '36px',
                                             borderRadius: '999px',
                                             backgroundColor: item.bg,
                                             color: '#ffffff',
                                             display: 'inline-flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            fontSize: '10px',
-                                            fontWeight: 700,
                                             textDecoration: 'none',
                                         }}
                                     >
-                                        {item.text}
+                                        <img
+                                            src={`https://cdn.simpleicons.org/${item.icon}/ffffff`}
+                                            alt=''
+                                            width={18}
+                                            height={18}
+                                            style={{ display: 'block' }}
+                                        />
                                     </a>
                                 ))}
                             </div>
