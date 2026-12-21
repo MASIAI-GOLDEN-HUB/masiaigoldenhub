@@ -66,10 +66,10 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                             >
                                 {is_google_drive_configured
                                     ? localize(
-                                          'Import a bot from your computer or Google Drive, build it from scratch, or start with a quick strategy.'
+                                          'Welcome to MASIAI. Import a bot from your computer or Google Drive, build it from scratch, or start with a quick strategy.'
                                       )
                                     : localize(
-                                          'Import a bot from your computer, build it from scratch, or start with a quick strategy.'
+                                          'Welcome to MASIAI. Import a bot from your computer, build it from scratch, or start with a quick strategy.'
                                       )}
                             </Text>
                         </div>
