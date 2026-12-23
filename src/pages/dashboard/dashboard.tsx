@@ -13,14 +13,21 @@ type TMobileIconGuide = {
     handleTabChange: (active_number: number) => void;
 };
 
-// Replace the YOUR... parts with your real links
+// Social media icons shown under the Dashboard options.
+// To add TikTok or YouTube later, just paste the link into `href`. Icons with an empty link stay hidden.
 const SOCIAL_LINKS = [
-    { label: 'WhatsApp', href: 'https://wa.me/YOURNUMBER', bg: '#25D366', icon: 'whatsapp' },
-    { label: 'TikTok', href: 'https://tiktok.com/@YOURPAGE', bg: '#111827', icon: 'tiktok' },
-    { label: 'Telegram', href: 'https://t.me/YOURCHANNEL', bg: '#229ED9', icon: 'telegram' },
-    { label: 'Instagram', href: 'https://instagram.com/YOURPAGE', bg: '#E1306C', icon: 'instagram' },
-    { label: 'YouTube', href: 'https://youtube.com/@YOURCHANNEL', bg: '#FF0000', icon: 'youtube' },
-];
+    { label: 'WhatsApp', href: 'https://wa.me/254768233459', bg: '#25D366', icon: 'whatsapp' },
+    {
+        label: 'WhatsApp group',
+        href: 'https://chat.whatsapp.com/BfGJlsIUobMEzw9PJjxkCQ?s=cl&p=a&iam=2',
+        bg: '#128C7E',
+        icon: 'whatsapp',
+    },
+    { label: 'Telegram', href: 'https://t.me/Masiai_ke', bg: '#229ED9', icon: 'telegram' },
+    { label: 'Instagram', href: 'https://instagram.com/masiai_golden1', bg: '#E1306C', icon: 'instagram' },
+    { label: 'TikTok', href: '', bg: '#111827', icon: 'tiktok' },
+    { label: 'YouTube', href: '', bg: '#FF0000', icon: 'youtube' },
+].filter(item => item.href);
 
 const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
     const { load_modal, dashboard, client, google_drive } = useStore();
@@ -102,7 +109,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                                     : localize('Not logged in. Log in to start trading and access all features.')}
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: isDesktop ? '10px' : '14px', flexWrap: 'wrap', padding: '0 12px' }}>
                                 {SOCIAL_LINKS.map(item => (
                                     <a
                                         key={item.label}
@@ -112,8 +119,8 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                                         aria-label={item.label}
                                         title={item.label}
                                         style={{
-                                            width: '36px',
-                                            height: '36px',
+                                            width: isDesktop ? '36px' : '44px',
+                                            height: isDesktop ? '36px' : '44px',
                                             borderRadius: '999px',
                                             backgroundColor: item.bg,
                                             color: '#ffffff',
@@ -126,8 +133,8 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                                         <img
                                             src={`https://cdn.simpleicons.org/${item.icon}/ffffff`}
                                             alt=''
-                                            width={18}
-                                            height={18}
+                                            width={isDesktop ? 18 : 22}
+                                            height={isDesktop ? 18 : 22}
                                             style={{ display: 'block' }}
                                         />
                                     </a>
