@@ -721,11 +721,6 @@
             <h2>Dcircles Digit Analysis</h2>
             <p>Live tick distribution, Even/Odd balance, and Over/Under breakdown.</p>
           </div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <button class="btn btn-primary" id="btn-live-stream" type="button" onclick="toggleLiveTicks()">Start Live Stream</button>
-            <button class="btn btn-secondary" type="button" onclick="seedSimulatedTicks()">Sample Ticks</button>
-            <button class="btn btn-secondary" type="button" onclick="clearAnalysisTicks()">Clear</button>
-          </div>
         </div>
 
         <div class="form-grid">
@@ -733,11 +728,23 @@
             <label for="analysis-market">Select Market</label>
             <select id="analysis-market">
               <option value="1HZ10V" selected>Volatility 10 (1s) Index</option>
+              <option value="1HZ15V">Volatility 15 (1s) Index</option>
+              <option value="1HZ25V">Volatility 25 (1s) Index</option>
+              <option value="1HZ30V">Volatility 30 (1s) Index</option>
+              <option value="1HZ50V">Volatility 50 (1s) Index</option>
+              <option value="1HZ75V">Volatility 75 (1s) Index</option>
+              <option value="1HZ90V">Volatility 90 (1s) Index</option>
+              <option value="1HZ100V">Volatility 100 (1s) Index</option>
               <option value="R_10">Volatility 10 Index</option>
               <option value="R_25">Volatility 25 Index</option>
               <option value="R_50">Volatility 50 Index</option>
               <option value="R_75">Volatility 75 Index</option>
               <option value="R_100">Volatility 100 Index</option>
+              <option value="JD10">Jump 10 Index</option>
+              <option value="JD25">Jump 25 Index</option>
+              <option value="JD50">Jump 50 Index</option>
+              <option value="JD75">Jump 75 Index</option>
+              <option value="JD100">Jump 100 Index</option>
             </select>
           </div>
           <div>
@@ -992,7 +999,6 @@
     const distHeading = document.getElementById('dist-heading');
     const ticksCounterBadge = document.getElementById('ticks-counter-badge');
     const dcirclesContainer = document.getElementById('dcircles-container');
-    const btnLiveStream = document.getElementById('btn-live-stream');
 
     const evenCountEl = document.getElementById('even-count');
     const evenPctEl = document.getElementById('even-pct');
@@ -1016,7 +1022,6 @@
 
     let tickDigits = [];
     let tickSocket = null;
-    let isLiveStream = false;
     let eoShowMore = false;
     let ouShowMore = false;
     let reconnectTimer = null;
@@ -1130,41 +1135,11 @@
         return `<span class="pill-dot pill-red">O</span>`;
       }).join('');
 
-      analysisModeLabel.textContent = isLiveStream ? `Live Feed · ${analysisMarket.value}` : `Simulated Sample · ${analysisMarket.value}`;
-    }
-
-    function seedSimulatedTicks() {
-      stopLiveTicks();
-      const winSize = Math.min(5000, Math.max(50, parseInt(analysisWindow.value || '1000', 10)));
-      tickDigits = Array.from({ length: winSize }, () => Math.floor(Math.random() * 10));
-      const base = (9950 + Math.random() * 10).toFixed(1);
-      liveQuotePrice.textContent = `${base}${tickDigits[tickDigits.length - 1]}`;
-      renderAnalysis();
-    }
-
-    function clearAnalysisTicks() {
-      stopLiveTicks();
-      tickDigits = [];
-      liveQuotePrice.textContent = '--';
-      renderAnalysis();
-    }
-
-    function stopLiveTicks() {
-      isLiveStream = false;
-      if (reconnectTimer) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
-      btnLiveStream.textContent = 'Start Live Stream';
-      if (tickSocket) {
-        tickSocket.onclose = null;
-        tickSocket.close();
-        tickSocket = null;
-      }
+      analysisModeLabel.textContent = tickDigits.length ? `Live · ${analysisMarket.value}` : `Connecting · ${analysisMarket.value}...`;
     }
 
     function connectMarketStream() {
-      if (!isLiveStream) return;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       if (tickSocket) {
         tickSocket.onclose = null;
         tickSocket.close();
@@ -1192,7 +1167,7 @@
       };
 
       socket.onmessage = (event) => {
-        if (!isLiveStream || tickSocket !== socket) return;
+        if (tickSocket !== socket) return;
         const data = JSON.parse(event.data);
 
         if (data.error) {
@@ -1222,48 +1197,31 @@
       };
 
       socket.onclose = () => {
-        if (isLiveStream && tickSocket === socket) {
+        if (tickSocket === socket) {
           analysisModeLabel.textContent = `Reconnecting · ${symbol}...`;
           reconnectTimer = setTimeout(connectMarketStream, 2000);
         }
       };
 
       socket.onerror = () => {
-        if (isLiveStream && tickSocket === socket) {
+        if (tickSocket === socket) {
           analysisModeLabel.textContent = `Connection issue on ${symbol} — retrying...`;
         }
       };
     }
 
-    function toggleLiveTicks() {
-      if (isLiveStream) {
-        stopLiveTicks();
-        renderAnalysis();
-        return;
-      }
-
-      isLiveStream = true;
-      btnLiveStream.textContent = 'Stop Live Stream';
-      connectMarketStream();
-    }
-
     analysisBarrier.addEventListener('change', renderAnalysis);
-    analysisWindow.addEventListener('change', () => {
-      if (isLiveStream) {
-        connectMarketStream();
-      } else {
-        renderAnalysis();
-      }
-    });
+    analysisWindow.addEventListener('change', connectMarketStream);
     analysisMarket.addEventListener('change', () => {
-      if (isLiveStream) {
-        connectMarketStream();
-      } else {
-        seedSimulatedTicks();
-      }
+      tickDigits = [];
+      liveQuotePrice.textContent = '--';
+      renderAnalysis();
+      connectMarketStream();
     });
 
-    seedSimulatedTicks();
+    // Live stream starts automatically when the page opens
+    renderAnalysis();
+    connectMarketStream();
 
     const rcBalance = document.getElementById('rc-balance');
     const rcRiskPct = document.getElementById('rc-risk-pct');
