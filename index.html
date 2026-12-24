@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masiai Golden Hub | Deriv Trading Suite</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #ff444f;
+      --accent-dark: #d92b36;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header.topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .account-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+
+    .balance-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      text-align: right;
+    }
+
+    .balance-box span {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    nav.tabs {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    main.container {
+      max-width: 1180px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .bot-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .tag {
+      display: inline-block;
+      background: var(--ok-bg);
+      color: var(--ok);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+    }
+
+    .status-note {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">M</div>
+      <div>
+        <div>Masiai Golden Hub</div>
+      </div>
+    </div>
+
+    <div class="account-bar">
+      <div class="balance-box">
+        <span>Demo Balance</span>
+        <strong>7,488.12 USD</strong>
+      </div>
+      <button class="btn btn-primary" onclick="openTab('tab-copy-trading')">Connect / Trade</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Primary Navigation">
+    <button class="tab-btn active" data-target="tab-dashboard">Dashboard</button>
+    <button class="tab-btn" data-target="tab-bot-builder">Bot Builder</button>
+    <button class="tab-btn" data-target="tab-free-bots">Free Bots</button>
+    <button class="tab-btn" data-target="tab-bulk-trader">Bulk Trader</button>
+    <button class="tab-btn" data-target="tab-analysis-tool">Analysis Tool</button>
+    <button class="tab-btn" data-target="tab-copy-trading">Copy Trading</button>
+    <button class="tab-btn" data-target="tab-manual-trader">Manual Trader</button>
+    <button class="tab-btn" data-target="tab-tradingview">TradingView</button>
+    <button class="tab-btn" data-target="tab-risk-calculator">Risk Calculator</button>
+    <button class="tab-btn" data-target="tab-charts">Charts</button>
+    <button class="tab-btn" data-target="tab-tutorials">Tutorials</button>
+  </nav>
+
+  <main class="container">
+    <section id="tab-dashboard" class="panel active">
+      <div class="card">
+        <h2>Masiai Golden Hub Overview</h2>
+        <p>Switch across your trading bots, bulk execution, digit analysis, risk sizing, and charts without page reloads.</p>
+        <div class="grid-3">
+          <div class="bot-card">
+            <div>
+              <span class="tag">READY</span>
+              <h3>Free Bots Library</h3>
+              <p>Access free Over/Under and recovery strategies ready to load or download.</p>
+            </div>
+            <button class="btn btn-secondary" onclick="openTab('tab-free-bots')">Open Free Bots</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">RISK</span>
+              <h3>Recovery &amp; Stake Sizing</h3>
+              <p>Plan base stakes, multipliers, and max loss steps before running a bot.</p>
+            </div>
+            <button class="btn btn-secondary" onclick="openTab('tab-risk-calculator')">Open Risk Calculator</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">FLOW</span>
+              <h3>Digit &amp; Market Analysis</h3>
+              <p>Inspect digit frequencies and market setups before entering trades.</p>
+            </div>
+            <button class="btn btn-secondary" onclick="openTab('tab-analysis-tool')">Open Analysis Tool</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-bot-builder" class="panel">
+      <div class="card">
+        <h2>Bot Builder</h2>
+        <p>Configure your strategy parameters, market index, contract type, and XML bot workflow.</p>
+        <div class="form-grid">
+          <div>
+            <label for="bot-name">Bot Name</label>
+            <input id="bot-name" type="text" value="Masiai Flexi Over/Under Bot" />
+          </div>
+          <div>
+            <label for="bot-market">Volatility Market</label>
+            <select id="bot-market">
+              <option>Volatility 10 (1s) Index</option>
+              <option>Volatility 25 Index</option>
+              <option>Volatility 50 Index</option>
+              <option>Volatility 75 Index</option>
+              <option>Volatility 100 Index</option>
+            </select>
+          </div>
+          <div>
+            <label for="bot-contract">Contract Type</label>
+            <select id="bot-contract">
+              <option>Digits Over / Under</option>
+              <option>Matches / Differs</option>
+              <option>Even / Odd</option>
+              <option>Rise / Fall</option>
+            </select>
+          </div>
+        </div>
+        <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under Bot on Volatility 10 (1s) Index (Digits Over / Under).</div>
+      </div>
+    </section>
+
+    <section id="tab-free-bots" class="panel">
+      <div class="card">
+        <h2>Free Bots</h2>
+        <p>Select a free strategy below to load it into your workspace or download its starter XML template.</p>
+        <div class="grid-3">
+          <div class="bot-card">
+            <div>
+              <span class="tag">FREE XML</span>
+              <h3>Over / Under Shield</h3>
+              <p>Designed for controlled digit over/under entries with structured step recovery.</p>
+            </div>
+            <button class="btn btn-primary" onclick="downloadStarterXml('Over_Under_Shield')">Download XML</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">FREE XML</span>
+              <h3>Under Destroyer Lite</h3>
+              <p>Targets lower-digit clusters with configurable stake and stop-loss limits.</p>
+            </div>
+            <button class="btn btn-primary" onclick="downloadStarterXml('Under_Destroyer_Lite')">Download XML</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">FREE XML</span>
+              <h3>Even / Odd Pulse</h3>
+              <p>Tracks parity shifts across synthetic indices with disciplined take-profit rules.</p>
+            </div>
+            <button class="btn btn-primary" onclick="downloadStarterXml('Even_Odd_Pulse')">Download XML</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-bulk-trader" class="panel">
+      <div class="card">
+        <h2>Bulk Trader</h2>
+        <p>Queue multiple contract runs with fixed stake, tick duration, and batch count controls.</p>
+        <div class="form-grid">
+          <div>
+            <label for="bulk-runs">Number of Contracts</label>
+            <input id="bulk-runs" type="number" value="5" min="1" max="100" />
+          </div>
+          <div>
+            <label for="bulk-stake">Stake per Run (USD)</label>
+            <input id="bulk-stake" type="number" value="1.00" step="0.10" min="0.35" />
+          </div>
+          <div>
+            <label for="bulk-ticks">Ticks</label>
+            <input id="bulk-ticks" type="number" value="1" min="1" max="10" />
+          </div>
+        </div>
+        <div class="status-note" id="bulk-summary">Batch Plan: 5 contracts x 1.00 USD = 5.00 USD total exposure (1 tick each).</div>
+      </div>
+    </section>
+
+    <section id="tab-analysis-tool" class="panel">
+      <div class="card">
+        <h2>Analysis Tool</h2>
+        <p>Simulate recent last-digit distribution (0–9) to spot over/under or even/odd skew before trading.</p>
+        <div style="margin-top: 12px;">
+          <button class="btn btn-secondary" onclick="refreshDigitSample()">Sample 100 New Ticks</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Digit</th>
+              <th>Sample Count</th>
+              <th>Share</th>
+            </tr>
+          </thead>
+          <tbody id="digit-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-copy-trading" class="panel">
+      <div class="card">
+        <h2>Copy Trading</h2>
+        <p>Enter a Deriv API token and trader/provider token to manage copy-trading preferences safely on your session.</p>
+        <div class="form-grid">
+          <div>
+            <label for="deriv-token">Deriv API Token</label>
+            <input id="deriv-token" type="password" placeholder="Paste Deriv API token" />
+          </div>
+          <div>
+            <label for="copy-target">Trader Token / Channel ID</label>
+            <input id="copy-target" type="text" placeholder="Enter target token" />
+          </div>
+        </div>
+        <div class="status-note">Keep API tokens private and start on a Demo account before enabling live execution.</div>
+      </div>
+    </section>
+
+    <section id="tab-manual-trader" class="panel">
+      <div class="card">
+        <h2>Manual Trader</h2>
+        <p>Place quick manual trade setups with explicit stake and barrier/prediction inputs.</p>
+        <div class="form-grid">
+          <div>
+            <label for="manual-stake">Stake (USD)</label>
+            <input id="manual-stake" type="number" value="2.00" step="0.10" min="0.35" />
+          </div>
+          <div>
+            <label for="manual-digit">Digit Prediction (0–9)</label>
+            <input id="manual-digit" type="number" value="4" min="0" max="9" />
+          </div>
+        </div>
+        <div class="status-note" id="manual-preview">Manual Order Ready: Stake 2.00 USD | Target Digit 4.</div>
+      </div>
+    </section>
+
+    <section id="tab-tradingview" class="panel">
+      <div class="card">
+        <h2>TradingView</h2>
+        <p>Embed or pair your TradingView chart layouts alongside your synthetic and FX multi-timeframe setups.</p>
+        <div class="status-note">Tip: Use your TradingView chart layout URL or widget embed here to monitor key levels alongside your bots.</div>
+      </div>
+    </section>
+
+    <section id="tab-risk-calculator" class="panel">
+      <div class="card">
+        <h2>Risk Calculator</h2>
+        <p>Calculate base stake from your account balance and maximum risk tolerance, plus recovery steps.</p>
+        <div class="form-grid">
+          <div>
+            <label for="rc-balance">Account Balance (USD)</label>
+            <input id="rc-balance" type="number" value="100" step="1" min="1" />
+          </div>
+          <div>
+            <label for="rc-risk-pct">Max Session Risk (%)</label>
+            <input id="rc-risk-pct" type="number" value="10" step="1" min="1" max="100" />
+          </div>
+          <div>
+            <label for="rc-mult">Recovery Multiplier</label>
+            <input id="rc-mult" type="number" value="2.1" step="0.1" min="1" />
+          </div>
+          <div>
+            <label for="rc-steps">Recovery Steps</label>
+            <input id="rc-steps" type="number" value="4" step="1" min="1" max="8" />
+          </div>
+        </div>
+        <div class="status-note" id="rc-summary"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Step</th>
+              <th>Stake (USD)</th>
+              <th>Cumulative Risk (USD)</th>
+              <th>% of Balance</th>
+            </tr>
+          </thead>
+          <tbody id="rc-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-charts" class="panel">
+      <div class="card">
+        <h2>Charts</h2>
+        <p>Second-to-last tab: track price action, tick movement, and volatility swings.</p>
+        <div class="status-note">Connect your preferred live chart feed or Deriv tick stream chart inside this panel.</div>
+      </div>
+    </section>
+
+    <section id="tab-tutorials" class="panel">
+      <div class="card">
+        <h2>Tutorials</h2>
+        <p>Final tab: step-by-step guides for loading XML bots, managing risk, and running clean sessions.</p>
+        <div class="status-note">1. Test new bots on Demo first. 2. Set a firm daily stop-loss in Risk Calculator. 3. Keep XML bot backups organized.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.panel');
+
+    function openTab(targetId) {
+      tabButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.target === targetId);
+      });
+      panels.forEach((panel) => {
+        panel.classList.toggle('active', panel.id === targetId);
+      });
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => openTab(btn.dataset.target));
+    });
+
+    function downloadStarterXml(name) {
+      const xmlContent = `<?xml version="1.0" encoding="UTF-8"?>\n<xml xmlns="https://developers.google.com/blockly/xml">\n  <!-- Starter template for ${name} -->\n</xml>`;
+      const blob = new Blob([xmlContent], { type: 'application/xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${name}.xml`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    const bulkRuns = document.getElementById('bulk-runs');
+    const bulkStake = document.getElementById('bulk-stake');
+    const bulkTicks = document.getElementById('bulk-ticks');
+    const bulkSummary = document.getElementById('bulk-summary');
+
+    function updateBulk() {
+      const runs = Math.max(1, parseInt(bulkRuns.value || '1', 10));
+      const stake = Math.max(0.35, parseFloat(bulkStake.value || '0.35'));
+      const ticks = Math.max(1, parseInt(bulkTicks.value || '1', 10));
+      const total = (runs * stake).toFixed(2);
+      bulkSummary.textContent = `Batch Plan: ${runs} contracts x ${stake.toFixed(2)} USD = ${total} USD total exposure (${ticks} tick${ticks > 1 ? 's' : ''} each).`;
+    }
+    [bulkRuns, bulkStake, bulkTicks].forEach((el) => el.addEventListener('input', updateBulk));
+
+    const manualStake = document.getElementById('manual-stake');
+    const manualDigit = document.getElementById('manual-digit');
+    const manualPreview = document.getElementById('manual-preview');
+
+    function updateManual() {
+      const stake = Math.max(0.35, parseFloat(manualStake.value || '0.35')).toFixed(2);
+      const digit = Math.min(9, Math.max(0, parseInt(manualDigit.value || '0', 10)));
+      manualPreview.textContent = `Manual Order Ready: Stake ${stake} USD | Target Digit ${digit}.`;
+    }
+    [manualStake, manualDigit].forEach((el) => el.addEventListener('input', updateManual));
+
+    const digitTbody = document.getElementById('digit-table-body');
+    function refreshDigitSample() {
+      const counts = Array(10).fill(0);
+      for (let i = 0; i < 100; i++) {
+        counts[Math.floor(Math.random() * 10)]++;
+      }
+      digitTbody.innerHTML = counts
+        .map((c, d) => `<tr><td><strong>${d}</strong></td><td>${c}</td><td>${c}%</td></tr>`)
+        .join('');
+    }
+    refreshDigitSample();
+
+    const rcBalance = document.getElementById('rc-balance');
+    const rcRiskPct = document.getElementById('rc-risk-pct');
+    const rcMult = document.getElementById('rc-mult');
+    const rcSteps = document.getElementById('rc-steps');
+    const rcSummary = document.getElementById('rc-summary');
+    const rcTbody = document.getElementById('rc-table-body');
+
+    function updateRiskCalc() {
+      const bal = Math.max(1, parseFloat(rcBalance.value || '100'));
+      const riskPct = Math.max(1, parseFloat(rcRiskPct.value || '10'));
+      const mult = Math.max(1, parseFloat(rcMult.value || '2'));
+      const steps = Math.min(8, Math.max(1, parseInt(rcSteps.value || '4', 10)));
+
+      const maxBudget = bal * (riskPct / 100);
+      let factorSum = 0;
+      for (let i = 0; i < steps; i++) {
+        factorSum += Math.pow(mult, i);
+      }
+      const baseStake = Math.max(0.35, maxBudget / factorSum);
+
+      let cumulative = 0;
+      let rowsHtml = '';
+      for (let i = 0; i < steps; i++) {
+        const stepStake = baseStake * Math.pow(mult, i);
+        cumulative += stepStake;
+        const pctOfBal = ((cumulative / bal) * 100).toFixed(1);
+        rowsHtml += `<tr><td>Step ${i + 1}</td><td>${stepStake.toFixed(2)} USD</td><td>${cumulative.toFixed(2)} USD</td><td>${pctOfBal}%</td></tr>`;
+      }
+
+      rcTbody.innerHTML = rowsHtml;
+      rcSummary.textContent = `Suggested Base Stake: ${baseStake.toFixed(2)} USD | Max Session Budget (${riskPct}%): ${maxBudget.toFixed(2)} USD | Total ${steps}-Step Drawdown: ${cumulative.toFixed(2)} USD.`;
+    }
+    [rcBalance, rcRiskPct, rcMult, rcSteps].forEach((el) => el.addEventListener('input', updateRiskCalc));
+    updateRiskCalc();
+  </script>
+</body>
+</html>
