@@ -1,921 +1,115 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta name="deriv-site-verification" content="34f167bd48c79f2d27f712ccb06621be552ec5921ae0c40360f3679235a9f7b0">
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Deriv Trading Suite</title>
-  <style>
-    :root {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #e2e8f0;
-      --accent: #ff444f;
-      --accent-dark: #d92b36;
-      --ok: #15803d;
-      --ok-bg: #dcfce7;
-      --input-bg: #ffffff;
-      --shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-      --bar-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
-      --radius: 10px;
+const analysisMarket = document.getElementById('analysis-market');
+    const analysisWindow = document.getElementById('analysis-window');
+    const analysisBarrier = document.getElementById('analysis-barrier');
+    const btnLiveStream = document.getElementById('btn-live-stream');
+    const analysisModeLabel = document.getElementById('analysis-mode-label');
+    const liveQuotePrice = document.getElementById('live-quote-price');
+    const liveLastDigit = document.getElementById('live-last-digit');
+    const distHeading = document.getElementById('dist-heading');
+    const ticksCounterBadge = document.getElementById('ticks-counter-badge');
+    const dcirclesContainer = document.getElementById('dcircles-container');
+    const ouHeading = document.getElementById('ou-heading');
+    const recentEoStrip = document.getElementById('recent-eo-strip');
+    const recentOuStrip = document.getElementById('recent-ou-strip');
+
+    const DERIV_APP_ID = '1089';
+    let ticksBuffer = [];
+    let isLive = false;
+    let socket = null;
+    let eoStripLimit = 18;
+    let ouStripLimit = 18;
+
+    function getWindowSize() {
+      const raw = parseInt(analysisWindow.value || '1000', 10);
+      return Math.min(5000, Math.max(50, Number.isNaN(raw) ? 1000 : raw));
     }
 
-    body.theme-dark {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-alt: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --ok: #34d399;
-      --ok-bg: rgba(16, 185, 129, 0.16);
-      --input-bg: #1e293b;
-      --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-      --bar-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45);
+    function getBarrier() {
+      const b = parseInt(analysisBarrier.value || '5', 10);
+      return Math.min(9, Math.max(0, Number.isNaN(b) ? 5 : b));
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+    function extractLastDigit(quote) {
+      const match = String(quote).match(/(\d)$/);
+      return match ? parseInt(match[1], 10) : 0;
     }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      padding-bottom: 76px;
+    function trimBufferToWindow() {
+      const limit = getWindowSize();
+      if (ticksBuffer.length > limit) {
+        ticksBuffer = ticksBuffer.slice(ticksBuffer.length - limit);
+      }
     }
 
-    header.topbar {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      position: relative;
-      z-index: 50;
-    }
-
-    #tools {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      position: relative;
-    }
-
-    .tool-menu {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      margin-top: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      min-width: 170px;
-      box-shadow: var(--shadow);
-      z-index: 1000;
-    }
-
-    .tool-menu[hidden],
-    #account-menu[hidden] {
-      display: none;
-    }
-
-    .account-bar {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 0.9rem;
-      position: relative;
-    }
-
-    #account-menu {
-      position: absolute;
-      top: 100%;
-      right: 0;
-      margin-top: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
-      min-width: 220px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      box-shadow: var(--shadow);
-      z-index: 1000;
-    }
-
-    .btn {
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-weight: 600;
-      font-size: 0.88rem;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .btn-primary:hover {
-      background: var(--accent-dark);
-    }
-
-    .btn-secondary {
-      background: var(--surface-alt);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    nav.tabs {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 0 20px;
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      white-space: nowrap;
-    }
-
-    .tab-btn {
-      background: transparent;
-      border: none;
-      border-bottom: 3px solid transparent;
-      padding: 12px 14px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--muted);
-      cursor: pointer;
-    }
-
-    .tab-btn:hover {
-      color: var(--text);
-    }
-
-    .tab-btn.active {
-      color: var(--accent);
-      border-bottom-color: var(--accent);
-    }
-
-    main.container {
-      max-width: 1180px;
-      margin: 20px auto;
-      padding: 0 20px 40px;
-    }
-
-    .panel {
-      display: none;
-    }
-
-    .panel.active {
-      display: block;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      margin-bottom: 16px;
-    }
-
-    .card h2 {
-      font-size: 1.15rem;
-      margin-bottom: 8px;
-    }
-
-    .card p {
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
-      margin-top: 14px;
-    }
-
-    .bot-card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      background: var(--surface-alt);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .tag {
-      display: inline-block;
-      background: var(--ok-bg);
-      color: var(--ok);
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      margin-bottom: 6px;
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 14px;
-      margin-top: 14px;
-    }
-
-    label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 600;
-      margin-bottom: 5px;
-      color: var(--muted);
-    }
-
-    input, select {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.92rem;
-      background: var(--input-bg);
-      color: var(--text);
-    }
-
-    .table-scroll {
-      width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      margin-top: 12px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 4px;
-      font-size: 0.9rem;
-    }
-
-    th, td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    th {
-      background: var(--surface-alt);
-      font-weight: 700;
-    }
-
-    .status-note {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      font-size: 0.88rem;
-    }
-
-    .trade-log {
-      margin-top: 14px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      max-height: 220px;
-      overflow-y: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.82rem;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .log-info { color: var(--muted); }
-
-    .run-bar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 999;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      box-shadow: var(--bar-shadow);
-      padding: 10px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .run-bar-left, .run-bar-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .btn-disclaimer {
-      background: #facc15;
-      color: #0f172a;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.84rem;
-      cursor: pointer;
-    }
-
-    .btn-run {
-      background: #0d9488;
-      color: #fff;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 18px;
-      font-size: 0.9rem;
-      cursor: pointer;
-    }
-
-    .btn-run.is-running {
-      background: #dc2626;
-    }
-
-    .pnl-badge {
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 5px 10px;
-      border-radius: 8px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-    }
-
-    .sub-tabs {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      white-space: nowrap;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .sub-tab-btn {
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .sub-tab-btn.active {
-      background: #1d4ed8;
-      color: #fff;
-      border-color: #1d4ed8;
-    }
-  </style>
-</head>
-<body>
-  <header class="topbar">
-    <div id="tools">
-      <button class="btn btn-secondary" id="theme-btn" type="button" aria-label="Change theme">⋮</button>
-      <div class="tool-menu" id="theme-menu" hidden>
-        <strong>Theme</strong>
-        <button class="btn btn-secondary" type="button" data-theme-choice="light">☀️ Light</button>
-        <button class="btn btn-secondary" type="button" data-theme-choice="dark">🌙 Dark</button>
-      </div>
-      <button class="btn btn-secondary" id="fx-btn" type="button">Show KSH</button>
-      <button class="btn btn-secondary" id="contact-btn" type="button" aria-label="Contact us">📞</button>
-      <div class="tool-menu" id="contact-menu" hidden>
-        <strong>Contact us</strong>
-        <a class="btn btn-secondary" href="https://wa.me/254768233459" target="_blank" rel="noopener">WhatsApp</a>
-        <a class="btn btn-secondary" href="https://t.me/Masiai_ke" target="_blank" rel="noopener">Telegram</a>
-        <a class="btn btn-secondary" href="https://www.instagram.com/masiai_golden1" target="_blank" rel="noopener">Instagram</a>
-        <a class="btn btn-secondary" href="https://tiktok.com/@masiaigoldenhub.site" target="_blank" rel="noopener">TikTok</a>
-      </div>
-    </div>
-
-    <div class="account-bar" id="account-bar">
-      <button class="btn btn-primary" id="login-btn" type="button">Log in</button>
-      <button class="btn btn-secondary" id="account-btn" type="button" hidden>Demo Account</button>
-      <div id="account-menu" hidden>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-secondary" type="button" data-type="real" style="flex:1;">Real</button>
-          <button class="btn btn-secondary" type="button" data-type="demo" style="flex:1;">Demo</button>
-        </div>
-        <div id="account-list" class="status-note" style="margin-top:0;">Select Real or Demo to view session status.</div>
-        <small id="fx-credit" hidden>KSH is an estimate. <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></small>
-        <button class="btn btn-secondary" id="logout-btn" type="button">Log out</button>
-      </div>
-    </div>
-  </header>
-
-  <nav class="tabs" role="tablist" aria-label="Primary Navigation">
-    <button class="tab-btn active" type="button" data-target="tab-dashboard" onclick="openTab('tab-dashboard')">Dashboard</button>
-    <button class="tab-btn" type="button" data-target="tab-bot-builder" onclick="openTab('tab-bot-builder')">Bot Builder</button>
-    <button class="tab-btn" type="button" data-target="tab-free-bots" onclick="openTab('tab-free-bots')">Free Bots</button>
-    <button class="tab-btn" type="button" data-target="tab-bulk-trader" onclick="openTab('tab-bulk-trader')">Bulk Trader</button>
-    <button class="tab-btn" type="button" data-target="tab-analysis-tool" onclick="openTab('tab-analysis-tool')">Analysis Tool</button>
-    <button class="tab-btn" type="button" data-target="tab-copy-trading" onclick="openTab('tab-copy-trading')">Copy Trading</button>
-    <button class="tab-btn" type="button" data-target="tab-manual-trader" onclick="openTab('tab-manual-trader')">Manual Trader</button>
-    <button class="tab-btn" type="button" data-target="tab-tradingview" onclick="openTab('tab-tradingview')">TradingView</button>
-    <button class="tab-btn" type="button" data-target="tab-risk-calculator" onclick="openTab('tab-risk-calculator')">Risk Calculator</button>
-    <button class="tab-btn" type="button" data-target="tab-charts" onclick="openTab('tab-charts')">Charts</button>
-    <button class="tab-btn" type="button" data-target="tab-tutorials" onclick="openTab('tab-tutorials')">Tutorials</button>
-  </nav>
-
-  <main class="container">
-    <section id="tab-dashboard" class="panel active">
-      <div class="card">
-        <h2>Overview</h2>
-        <p>Switch across your trading bots, bulk execution, digit analysis, risk sizing, and charts without page reloads.</p>
-        <div class="grid-3">
-          <div class="bot-card">
-            <div>
-              <span class="tag">READY</span>
-              <h3>Free Bots Library</h3>
-              <p>Access 6 XML bot strategies hosted in <code>bot/</code> for download and testing.</p>
-            </div>
-            <button class="btn btn-secondary" type="button" onclick="openTab('tab-free-bots')">Open Free Bots</button>
-          </div>
-          <div class="bot-card">
-            <div>
-              <span class="tag">RISK</span>
-              <h3>Recovery &amp; Stake Sizing</h3>
-              <p>Plan base stakes, multipliers, and max loss steps before running a bot.</p>
-            </div>
-            <button class="btn btn-secondary" type="button" onclick="openTab('tab-risk-calculator')">Open Risk Calculator</button>
-          </div>
-          <div class="bot-card">
-            <div>
-              <span class="tag">FLOW</span>
-              <h3>Digit &amp; Market Analysis</h3>
-              <p>Inspect digit frequencies and market setups before entering trades.</p>
-            </div>
-            <button class="btn btn-secondary" type="button" onclick="openTab('tab-analysis-tool')">Open Analysis Tool</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-bot-builder" class="panel">
-      <div class="card">
-        <h2>Bot Builder</h2>
-        <p>Configure your strategy parameters, then hit <strong>Run</strong> in the bottom bar to start trading on your active account.</p>
-        <div class="form-grid">
-          <div>
-            <label for="bot-name">Bot Name</label>
-            <input id="bot-name" type="text" value="Masiai Flexi Over/Under" />
-          </div>
-          <div>
-            <label for="bot-market">Volatility Market</label>
-            <select id="bot-market">
-              <option value="1HZ10V">Volatility 10 (1s) Index</option>
-              <option value="1HZ25V">Volatility 25 (1s) Index</option>
-              <option value="1HZ75V" selected>Volatility 75 (1s) Index</option>
-              <option value="1HZ100V">Volatility 100 (1s) Index</option>
-              <option value="R_25">Volatility 25 Index</option>
-              <option value="R_50">Volatility 50 Index</option>
-              <option value="R_75">Volatility 75 Index</option>
-              <option value="R_100">Volatility 100 Index</option>
-            </select>
-          </div>
-          <div>
-            <label for="bot-contract">Contract Type</label>
-            <select id="bot-contract">
-              <option value="DIGITOVER">Digits Over</option>
-              <option value="DIGITUNDER">Digits Under</option>
-              <option value="DIGITEVEN">Even</option>
-              <option value="DIGITODD">Odd</option>
-              <option value="CALL">Rise</option>
-              <option value="PUT">Fall</option>
-            </select>
-          </div>
-          <div>
-            <label for="bot-stake">Stake (USD)</label>
-            <input id="bot-stake" type="number" value="5" step="0.01" min="0.35" />
-          </div>
-          <div>
-            <label for="bot-pred">Initial Prediction (0–9)</label>
-            <input id="bot-pred" type="number" value="7" min="0" max="9" />
-          </div>
-          <div>
-            <label for="bot-rec-pred">Recovery Prediction (0–9)</label>
-            <input id="bot-rec-pred" type="number" value="6" min="0" max="9" />
-          </div>
-          <div>
-            <label for="bot-ticks">Ticks</label>
-            <input id="bot-ticks" type="number" value="1" min="1" max="10" />
-          </div>
-          <div>
-            <label for="bot-mult">Recovery Multiplier</label>
-            <input id="bot-mult" type="number" value="2" step="0.01" min="1" />
-          </div>
-          <div>
-            <label for="bot-tp">Take Profit (USD)</label>
-            <input id="bot-tp" type="number" value="100" step="0.01" min="0.01" />
-          </div>
-          <div>
-            <label for="bot-sl">Stop Loss (USD)</label>
-            <input id="bot-sl" type="number" value="1000" step="0.01" min="0" />
-          </div>
-        </div>
-        <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under on Volatility 75 (1s) Index (DIGITOVER) — Ready to run.</div>
-
-        <div style="margin-top:16px; border:1px solid var(--border); border-radius:var(--radius); padding:16px; background:var(--surface-alt);">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-secondary" id="view-summary-btn" type="button" onclick="switchRunView('summary')">Summary</button>
-              <button class="btn btn-primary" id="view-transactions-btn" type="button" onclick="switchRunView('transactions')">Transactions</button>
-              <button class="btn btn-secondary" id="view-journal-btn" type="button" onclick="switchRunView('journal')">Journal</button>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-secondary" id="bot-pause-btn" type="button">❚❚ Pause</button>
-              <button class="btn btn-secondary" id="bot-stop-btn" type="button">■ Stop</button>
-            </div>
-          </div>
-
-          <div id="run-view-transactions" class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Contract</th>
-                  <th>Entry / Exit Spot</th>
-                  <th>Buy Price</th>
-                  <th>P&amp;L</th>
-                </tr>
-              </thead>
-              <tbody id="tx-table-body">
-                <tr>
-                  <td colspan="4" style="color:var(--muted);">No contracts executed yet.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div id="run-view-summary" hidden>
-            <p style="font-size:0.88rem; color:var(--muted);">Live session totals update automatically as contracts settle.</p>
-          </div>
-
-          <div id="run-view-journal" hidden>
-            <div class="trade-log" id="trade-log">
-              <div class="log-info">[Ready] Log in with a funded Demo account, check your settings, and click Run below.</div>
-            </div>
-          </div>
-
-          <div class="grid-3" style="margin-top:14px;">
-            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
-              <div style="font-size:0.78rem; color:var(--muted);">Total stake</div>
-              <div id="stat-total-stake" style="font-weight:800; font-size:1.05rem;">0.00 USD</div>
-            </div>
-            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
-              <div style="font-size:0.78rem; color:var(--muted);">Total payout</div>
-              <div id="stat-total-payout" style="font-weight:800; font-size:1.05rem;">0.00 USD</div>
-            </div>
-            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
-              <div style="font-size:0.78rem; color:var(--muted);">No. of runs</div>
-              <div id="stat-runs" style="font-weight:800; font-size:1.05rem;">0</div>
-            </div>
-            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
-              <div style="font-size:0.78rem; color:var(--muted);">Contracts lost</div>
-              <div id="stat-lost" style="font-weight:800; font-size:1.05rem;">0</div>
-            </div>
-            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
-              <div style="font-size:0.78rem; color:var(--muted);">Contracts won</div>
-              <div id="stat-won" style="font-weight:800; font-size:1.05rem;">0</div>
-            </div>
-            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
-              <div style="font-size:0.78rem; color:var(--muted);">Total profit/loss</div>
-              <div id="stat-pnl" style="font-weight:800; font-size:1.05rem;">0.00 USD</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-free-bots" class="panel">
-      <div class="card">
-        <h2>Free Bots (XML)</h2>
-        <p>Download any of the 6 XML bot strategy files stored in <code>bot/</code>.</p>
-        <div class="grid-3" id="xml-bots-list">
-          <div class="bot-card">
-            <div>
-              <span class="tag">XML</span>
-              <h3>Masiai Flexi Over/Under</h3>
-              <p>1HZ75V Over/Under (entry 7, recovery 6, stake 5, mult 2x, TP 100, SL 1000).</p>
-            </div>
-            <a class="btn btn-primary" href="bot/masiai-flexi-over-under.xml" download="masiai-flexi-over-under.xml">Download XML</a>
-          </div>
-          <div class="bot-card">
-            <div>
-              <span class="tag">XML</span>
-              <h3>Masiai Apex</h3>
-              <p>1HZ100V Digit Over preset (stake 0.5, martingale 1.76x, TP 1, SL 100).</p>
-            </div>
-            <a class="btn btn-primary" href="bot/masiai-apex.xml" download="masiai-apex.xml">Download XML</a>
-          </div>
-          <div class="bot-card">
-            <div>
-              <span class="tag">XML</span>
-              <h3>2025 Alpha Version 2025</h3>
-              <p>R_100 Digit Over preset (stake 50, target 500, loss 1000, prediction 5).</p>
-            </div>
-            <a class="btn btn-primary" href="bot/2025-alpha-version-2025.xml" download="2025-alpha-version-2025.xml">Download XML</a>
-          </div>
-          <div class="bot-card">
-            <div>
-              <span class="tag">XML</span>
-              <h3>Updated Version Of Candle Mine</h3>
-              <p>R_100 Digit Even preset (stake 0.35, target 0.02, loss 1000, 1 tick).</p>
-            </div>
-            <a class="btn btn-primary" href="bot/updated-version-of-candle-mine.xml" download="updated-version-of-candle-mine.xml">Download XML</a>
-          </div>
-          <div class="bot-card">
-            <div>
-              <span class="tag">XML</span>
-              <h3>Updated Expert Wager Version 3</h3>
-              <p>1HZ10V Even/Odd preset (stake 10, martingale 2x, TP 50, max level 4).</p>
-            </div>
-            <a class="btn btn-primary" href="bot/updated-expert-wager-version-3.xml" download="updated-expert-wager-version-3.xml">Download XML</a>
-          </div>
-          <div class="bot-card">
-            <div>
-              <span class="tag">XML</span>
-              <h3>Dp Entry point Bot V1</h3>
-              <p>1HZ25V Digit Over preset (entry digit 7, prediction 2, stake 5, TP 100, SL 100).</p>
-            </div>
-            <a class="btn btn-primary" href="bot/dp-entry-point-bot-v1.xml" download="dp-entry-point-bot-v1.xml">Download XML</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-bulk-trader" class="panel">
-      <div class="card">
-        <h2>Bulk Trader</h2>
-        <p>Queue multiple contract runs with fixed stake, tick duration, and batch count controls.</p>
-        <div class="form-grid">
-          <div>
-            <label for="bulk-runs">Number of Contracts</label>
-            <input id="bulk-runs" type="number" value="5" min="1" max="100" />
-          </div>
-          <div>
-            <label for="bulk-stake">Stake per Run (USD)</label>
-            <input id="bulk-stake" type="number" value="1.00" step="0.10" min="0.35" />
-          </div>
-          <div>
-            <label for="bulk-ticks">Ticks</label>
-            <input id="bulk-ticks" type="number" value="1" min="1" max="10" />
-          </div>
-        </div>
-        <div class="status-note" id="bulk-summary">Batch Plan: 5 contracts x 1.00 USD = 5.00 USD total exposure (1 tick each).</div>
-      </div>
-    </section>
-
-    <section id="tab-analysis-tool" class="panel">
-      <div class="card">
-        <div class="sub-tabs" role="tablist" aria-label="Analysis Sub Views">
-          <button class="sub-tab-btn active" type="button">Dcircles</button>
-          <button class="sub-tab-btn" type="button" onclick="openTab('tab-analysis-tool')">Signals</button>
-          <button class="sub-tab-btn" type="button" onclick="openTab('tab-analysis-tool')">Analysis Tool</button>
-          <button class="sub-tab-btn" type="button" onclick="openTab('tab-risk-calculator')">SL Tools</button>
-          <button class="sub-tab-btn" type="button" onclick="openTab('tab-analysis-tool')">All Analysis</button>
-          <button class="sub-tab-btn" type="button" onclick="openTab('tab-analysis-tool')">Tick Analyser</button>
-        </div>
-
-        <h2>Dcircles Digit Analysis</h2>
-        <p>Live tick distribution, Even/Odd balance, and Over/Under breakdown.</p>
-
-        <div class="form-grid">
-          <div>
-            <label for="analysis-market">Select Market</label>
-            <select id="analysis-market">
-              <option value="1HZ10V" selected>Volatility 10 (1s) Index</option>
-              <option value="1HZ25V">Volatility 25 (1s) Index</option>
-              <option value="1HZ75V">Volatility 75 (1s) Index</option>
-              <option value="1HZ100V">Volatility 100 (1s) Index</option>
-              <option value="R_100">Volatility 100 Index</option>
-            </select>
-          </div>
-          <div>
-            <label for="analysis-window">Ticks Window (50–5000)</label>
-            <input id="analysis-window" type="number" value="1000" min="50" max="5000" step="50" />
-          </div>
-          <div>
-            <label for="analysis-barrier">Over/Under Barrier</label>
-            <input id="analysis-barrier" type="number" value="5" min="0" max="9" />
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="tab-copy-trading" class="panel">
-      <div class="card">
-        <h2>Copy Trading</h2>
-        <p>Configure copy trading settings and monitor active copier status.</p>
-      </div>
-    </section>
-
-    <section id="tab-manual-trader" class="panel">
-      <div class="card">
-        <h2>Manual Trader</h2>
-        <p>Place single manual contracts quickly with your preferred market and stake.</p>
-      </div>
-    </section>
-
-    <section id="tab-tradingview" class="panel">
-      <div class="card">
-        <h2>TradingView</h2>
-        <p>Review multi-timeframe price action and setups.</p>
-      </div>
-    </section>
-
-    <section id="tab-risk-calculator" class="panel">
-      <div class="card">
-        <h2>Risk Calculator</h2>
-        <p>Calculate base stake, recovery progression, take profit, and stop loss limits before trading.</p>
-      </div>
-    </section>
-
-    <section id="tab-charts" class="panel">
-      <div class="card">
-        <h2>Charts</h2>
-        <p>Inspect live or historical synthetic index movement.</p>
-      </div>
-    </section>
-
-    <section id="tab-tutorials" class="panel">
-      <div class="card">
-        <h2>Tutorials</h2>
-        <p>Step-by-step guides on downloading XML bot files, testing on Demo, and managing risk.</p>
-      </div>
-    </section>
-  </main>
-
-  <div class="run-bar">
-    <div class="run-bar-left">
-      <button class="btn-disclaimer" id="disclaimer-btn" type="button">Risk Disclaimer</button>
-      <button class="btn-run" id="run-btn" type="button">▶ Run</button>
-    </div>
-    <div class="run-bar-right">
-      <span class="pnl-badge" id="bar-pnl">P&amp;L: 0.00 USD</span>
-    </div>
-  </div>
-
-  <script>
-    function openTab(targetId) {
-      document.querySelectorAll('.panel').forEach(function (panel) {
-        panel.classList.toggle('active', panel.id === targetId);
-      });
-      document.querySelectorAll('.tab-btn').forEach(function (btn) {
-        btn.classList.toggle('active', btn.dataset.target === targetId);
-      });
-    }
-
-    function switchRunView(viewName) {
-      ['summary', 'transactions', 'journal'].forEach(function (name) {
-        var el = document.getElementById('run-view-' + name);
-        var btn = document.getElementById('view-' + name + '-btn');
-        if (el) el.hidden = (name !== viewName);
-        if (btn) {
-          btn.classList.toggle('btn-primary', name === viewName);
-          btn.classList.toggle('btn-secondary', name !== viewName);
+    function closeSocket() {
+      if (socket) {
+        socket.onopen = null;
+        socket.onmessage = null;
+        socket.onerror = null;
+        socket.onclose = null;
+        if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+          socket.close();
         }
-      });
+        socket = null;
+      }
     }
 
-    (function () {
-      var themeBtn = document.getElementById('theme-btn');
-      var themeMenu = document.getElementById('theme-menu');
-      var contactBtn = document.getElementById('contact-btn');
-      var contactMenu = document.getElementById('contact-menu');
-      var loginBtn = document.getElementById('login-btn');
-      var accountBtn = document.getElementById('account-btn');
-      var accountMenu = document.getElementById('account-menu');
-      var logoutBtn = document.getElementById('logout-btn');
-      var disclaimerBtn = document.getElementById('disclaimer-btn');
-      var runBtn = document.getElementById('run-btn');
-      var isRunning = false;
+    function subscribeToSelectedMarket() {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ forget_all: 'ticks' }));
+      socket.send(JSON.stringify({
+        ticks_history: analysisMarket.value,
+        end: 'latest',
+        style: 'ticks',
+        count: getWindowSize(),
+        subscribe: 1
+      }));
+    }
 
-      function applyTheme(choice) {
-        document.body.classList.toggle('theme-dark', choice === 'dark');
-        try { localStorage.setItem('mgh_theme', choice); } catch (e) {}
+    function toggleLiveTicks() {
+      if (isLive) {
+        isLive = false;
+        closeSocket();
+        btnLiveStream.textContent = 'Start Live Stream';
+        analysisModeLabel.textContent = `Paused · ${analysisMarket.value}`;
+        return;
       }
-
-      try {
-        var savedTheme = localStorage.getItem('mgh_theme');
-        if (savedTheme === 'dark' || savedTheme === 'light') {
-          applyTheme(savedTheme);
+      isLive = true;
+      ticksBuffer = [];
+      renderAnalysis();
+      btnLiveStream.textContent = 'Stop Live Stream';
+      analysisModeLabel.textContent = `Connecting · ${analysisMarket.value}...`;
+      closeSocket();
+      socket = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`);
+      socket.onopen = () => {
+        if (!isLive) return;
+        analysisModeLabel.textContent = `Live Stream · ${analysisMarket.value}`;
+        subscribeToSelectedMarket();
+      };
+      socket.onmessage = (event) => {
+        if (!isLive) return;
+        const data = JSON.parse(event.data);
+        if (data.error) {
+          analysisModeLabel.textContent = `Error: ${data.error.message}`;
+          return;
         }
-      } catch (e) {}
-
-      function closeAllMenus() {
-        if (themeMenu) themeMenu.hidden = true;
-        if (contactMenu) contactMenu.hidden = true;
-        if (accountMenu) accountMenu.hidden = true;
-      }
-
-      document.querySelectorAll('[data-theme-choice]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          applyTheme(btn.getAttribute('data-theme-choice'));
-          closeAllMenus();
-        });
-      });
-
-      if (themeBtn && themeMenu) {
-        themeBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var next = themeMenu.hidden;
-          closeAllMenus();
-          themeMenu.hidden = !next;
-        });
-      }
-
-      if (contactBtn && contactMenu) {
-        contactBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var next = contactMenu.hidden;
-          closeAllMenus();
-          contactMenu.hidden = !next;
-        });
-      }
-
-      if (loginBtn && accountMenu) {
-        loginBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var next = accountMenu.hidden;
-          closeAllMenus();
-          accountMenu.hidden = !next;
-        });
-      }
-
-      if (accountBtn && accountMenu) {
-        accountBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var next = accountMenu.hidden;
-          closeAllMenus();
-          accountMenu.hidden = !next;
-        });
-      }
-
-      if (logoutBtn && accountMenu) {
-        logoutBtn.addEventListener('click', function () {
-          accountMenu.hidden = true;
-          if (loginBtn) loginBtn.hidden = false;
-          if (accountBtn) accountBtn.hidden = true;
-        });
-      }
-
-      if (disclaimerBtn) {
-        disclaimerBtn.addEventListener('click', function () {
-          alert('Trading involves risk. Always test strategies on a Demo account first.');
-        });
-      }
-
-      if (runBtn) {
-        runBtn.addEventListener('click', function () {
-          isRunning = !isRunning;
-          runBtn.classList.toggle('is-running', isRunning);
-          runBtn.textContent = isRunning ? '■ Stop' : '▶ Run';
-          var status = document.getElementById('builder-status');
-          if (status) {
-            status.textContent = isRunning
-              ? 'Session armed/running — monitor Transactions and Journal below.'
-              : 'Session stopped — ready to run.';
-          }
-        });
-      }
-
-      document.addEventListener('click', function () {
-        closeAllMenus();
-      });
-    })();
-  </script>
-</body>
-</html>
+        if (data.msg_type === 'history' && Array.isArray(data.history?.prices)) {
+          ticksBuffer = data.history.prices.map((p) => ({ quote: Number(p), digit: extractLastDigit(p) }));
+          trimBufferToWindow();
+          renderAnalysis();
+        }
+        if (data.msg_type === 'tick' && data.tick) {
+          ticksBuffer.push({ quote: Number(data.tick.quote), digit: extractLastDigit(data.tick.quote) });
+          trimBufferToWindow();
+          renderAnalysis();
+        }
+      };
+      socket.onerror = () => { analysisModeLabel.textContent = `Socket Error · ${analysisMarket.value}`; };
+      socket.onclose = () => {
+        if (isLive) {
+          isLive = false;
+          btnLiveStream.textContent = 'Start Live Stream';
+          analysisModeLabel.textContent = `Disconnected · ${analysisMarket.value}`;
+        }
+      };
+    }
