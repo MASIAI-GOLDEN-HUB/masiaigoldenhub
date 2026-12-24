@@ -4,7 +4,7 @@
   <meta name="deriv-site-verification" content="34f167bd48c79f2d27f712ccb06621be552ec5921ae0c40360f3679235a9f7b0">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Masiai Golden Hub — Deriv Trading Suite</title>
+  <title>Deriv Trading Suite</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -17,24 +17,7 @@
       --accent-dark: #d92b36;
       --ok: #15803d;
       --ok-bg: #dcfce7;
-      --input-bg: #ffffff;
-      --shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-      --bar-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
       --radius: 10px;
-    }
-
-    body.theme-dark {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-alt: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --ok: #34d399;
-      --ok-bg: rgba(16, 185, 129, 0.16);
-      --input-bg: #1e293b;
-      --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-      --bar-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45);
     }
 
     * {
@@ -61,7 +44,6 @@
       justify-content: space-between;
       gap: 12px;
       position: relative;
-      z-index: 50;
     }
 
     #tools {
@@ -84,7 +66,7 @@
       flex-direction: column;
       gap: 6px;
       min-width: 170px;
-      box-shadow: var(--shadow);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
       z-index: 1000;
     }
 
@@ -114,7 +96,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      box-shadow: var(--shadow);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
       z-index: 1000;
     }
 
@@ -259,7 +241,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.92rem;
-      background: var(--input-bg);
+      background: #fff;
       color: var(--text);
     }
 
@@ -322,7 +304,7 @@
       z-index: 999;
       background: var(--surface);
       border-top: 1px solid var(--border);
-      box-shadow: var(--bar-shadow);
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
       padding: 10px 16px;
       display: flex;
       flex-wrap: wrap;
@@ -460,7 +442,7 @@
             <div>
               <span class="tag">READY</span>
               <h3>Free Bots Library</h3>
-              <p>Access 6 XML bot strategies hosted in <code>bot/</code> for download and testing.</p>
+              <p>Access 6 XML bot strategies hosted in <code>bots/</code> for download and testing.</p>
             </div>
             <button class="btn btn-secondary" type="button" onclick="openTab('tab-free-bots')">Open Free Bots</button>
           </div>
@@ -622,7 +604,7 @@
     <section id="tab-free-bots" class="panel">
       <div class="card">
         <h2>Free Bots (XML)</h2>
-        <p>Download any of the 6 XML bot strategy files stored in <code>bot/</code>.</p>
+        <p>Download any of the 6 XML bot strategy files stored in <code>bots/</code>.</p>
         <div class="grid-3" id="xml-bots-list">
           <div class="bot-card">
             <div>
@@ -630,7 +612,7 @@
               <h3>Masiai Flexi Over/Under</h3>
               <p>1HZ75V Over/Under (entry 7, recovery 6, stake 5, mult 2x, TP 100, SL 1000).</p>
             </div>
-            <a class="btn btn-primary" href="bot/masiai-flexi-over-under.xml" download="masiai-flexi-over-under.xml">Download XML</a>
+            <a class="btn btn-primary" href="bots/masiai-flexi-over-under.xml" download="masiai-flexi-over-under.xml">Download XML</a>
           </div>
           <div class="bot-card">
             <div>
@@ -638,7 +620,7 @@
               <h3>Masiai Apex</h3>
               <p>1HZ100V Digit Over preset (stake 0.5, martingale 1.76x, TP 1, SL 100).</p>
             </div>
-            <a class="btn btn-primary" href="bot/masiai-apex.xml" download="masiai-apex.xml">Download XML</a>
+            <a class="btn btn-primary" href="bots/masiai-apex.xml" download="masiai-apex.xml">Download XML</a>
           </div>
           <div class="bot-card">
             <div>
@@ -646,7 +628,7 @@
               <h3>2025 Alpha Version 2025</h3>
               <p>R_100 Digit Over preset (stake 50, target 500, loss 1000, prediction 5).</p>
             </div>
-            <a class="btn btn-primary" href="bot/2025-alpha-version-2025.xml" download="2025-alpha-version-2025.xml">Download XML</a>
+            <a class="btn btn-primary" href="bots/2025-alpha-version-2025.xml" download="2025-alpha-version-2025.xml">Download XML</a>
           </div>
           <div class="bot-card">
             <div>
@@ -654,7 +636,7 @@
               <h3>Updated Version Of Candle Mine</h3>
               <p>R_100 Digit Even preset (stake 0.35, target 0.02, loss 1000, 1 tick).</p>
             </div>
-            <a class="btn btn-primary" href="bot/updated-version-of-candle-mine.xml" download="updated-version-of-candle-mine.xml">Download XML</a>
+            <a class="btn btn-primary" href="bots/updated-version-of-candle-mine.xml" download="updated-version-of-candle-mine.xml">Download XML</a>
           </div>
           <div class="bot-card">
             <div>
@@ -662,7 +644,7 @@
               <h3>Updated Expert Wager Version 3</h3>
               <p>1HZ10V Even/Odd preset (stake 10, martingale 2x, TP 50, max level 4).</p>
             </div>
-            <a class="btn btn-primary" href="bot/updated-expert-wager-version-3.xml" download="updated-expert-wager-version-3.xml">Download XML</a>
+            <a class="btn btn-primary" href="bots/updated-expert-wager-version-3.xml" download="updated-expert-wager-version-3.xml">Download XML</a>
           </div>
           <div class="bot-card">
             <div>
@@ -670,7 +652,7 @@
               <h3>Dp Entry point Bot V1</h3>
               <p>1HZ25V Digit Over preset (entry digit 7, prediction 2, stake 5, TP 100, SL 100).</p>
             </div>
-            <a class="btn btn-primary" href="bot/dp-entry-point-bot-v1.xml" download="dp-entry-point-bot-v1.xml">Download XML</a>
+            <a class="btn btn-primary" href="bots/dp-entry-point-bot-v1.xml" download="dp-entry-point-bot-v1.xml">Download XML</a>
           </div>
         </div>
       </div>
@@ -781,7 +763,7 @@
   <div class="run-bar">
     <div class="run-bar-left">
       <button class="btn-disclaimer" id="disclaimer-btn" type="button">Risk Disclaimer</button>
-      <button class="btn btn-secondary" id="run-btn" type="button" style="background:#0d9488;color:#fff;border:none;font-weight:700;padding:8px 18px;font-size:0.9rem;">▶ Run</button>
+      <button class="btn-run" id="run-btn" type="button">▶ Run</button>
     </div>
     <div class="run-bar-right">
       <span class="pnl-badge" id="bar-pnl">P&amp;L: 0.00 USD</span>
@@ -823,30 +805,11 @@
       var runBtn = document.getElementById('run-btn');
       var isRunning = false;
 
-      function applyTheme(choice) {
-        document.body.classList.toggle('theme-dark', choice === 'dark');
-        try { localStorage.setItem('mgh_theme', choice); } catch (e) {}
-      }
-
-      try {
-        var savedTheme = localStorage.getItem('mgh_theme');
-        if (savedTheme === 'dark' || savedTheme === 'light') {
-          applyTheme(savedTheme);
-        }
-      } catch (e) {}
-
       function closeAllMenus() {
         if (themeMenu) themeMenu.hidden = true;
         if (contactMenu) contactMenu.hidden = true;
         if (accountMenu) accountMenu.hidden = true;
       }
-
-      document.querySelectorAll('[data-theme-choice]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          applyTheme(btn.getAttribute('data-theme-choice'));
-          closeAllMenus();
-        });
-      });
 
       if (themeBtn && themeMenu) {
         themeBtn.addEventListener('click', function (e) {
@@ -903,7 +866,6 @@
           isRunning = !isRunning;
           runBtn.classList.toggle('is-running', isRunning);
           runBtn.textContent = isRunning ? '■ Stop' : '▶ Run';
-          runBtn.style.background = isRunning ? '#dc2626' : '#0d9488';
           var status = document.getElementById('builder-status');
           if (status) {
             status.textContent = isRunning
