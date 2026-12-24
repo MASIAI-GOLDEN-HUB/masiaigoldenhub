@@ -4,7 +4,7 @@
   <meta name="deriv-site-verification" content="34f167bd48c79f2d27f712ccb06621be552ec5921ae0c40360f3679235a9f7b0">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Masiai Golden Hub | Deriv Trading Suite</title>
+  <title>Deriv Trading Suite</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -554,10 +554,24 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-badge">M</div>
-      <div>
-        <div>Masiai Golden Hub</div>
+    <div id="tools">
+      <button class="btn btn-secondary" id="fx-btn" type="button">KSH | USD</button>
+      <button class="btn btn-secondary" id="contact-btn" type="button" aria-label="Contact us">📞</button>
+      <div class="tool-menu" id="fx-menu" hidden>
+        <strong>Currency converter</strong>
+        <label for="fx-usd">USD</label>
+        <input id="fx-usd" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00">
+        <label for="fx-ksh">KSH</label>
+        <input id="fx-ksh" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00">
+        <small id="fx-note">Loading rate...</small>
+        <small><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></small>
+      </div>
+      <div class="tool-menu" id="contact-menu" hidden>
+        <strong>Contact us</strong>
+        <a class="btn btn-secondary" href="https://wa.me/254768233459" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn btn-secondary" href="https://t.me/Masiai_ke" target="_blank" rel="noopener">Telegram</a>
+        <a class="btn btn-secondary" href="https://www.instagram.com/masiai_golden1" target="_blank" rel="noopener">Instagram</a>
+        <a class="btn btn-secondary" href="https://tiktok.com/@masiaigoldenhub.site" target="_blank" rel="noopener">TikTok</a>
       </div>
     </div>
 
@@ -592,7 +606,7 @@
   <main class="container">
     <section id="tab-dashboard" class="panel active">
       <div class="card">
-        <h2>Masiai Golden Hub Overview</h2>
+        <h2>Overview</h2>
         <p>Switch across your trading bots, bulk execution, digit analysis, risk sizing, and charts without page reloads.</p>
         <div class="grid-3">
           <div class="bot-card">
@@ -1402,6 +1416,55 @@
     };
     tabs.forEach((t) => { t.onclick = () => { type = t.dataset.type; render(); }; });
     start().catch((err) => alert(err.message));
+  })();
+  </script>
+<style>
+    #tools { position: relative; display: flex; gap: 8px; }
+    .tool-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 1000; width: min(260px, 85vw); display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+    .tool-menu[hidden] { display: none; }
+    .tool-menu a.btn { text-align: center; text-decoration: none; }
+  </style>
+  <script>
+  (() => {
+    const el = (id) => document.getElementById(id);
+    const usd = el('fx-usd'), ksh = el('fx-ksh'), note = el('fx-note');
+    let rate = 0, loading = false, lastEdited = usd;
+
+    function convert(from) {
+      lastEdited = from;
+      const to = from === usd ? ksh : usd;
+      const value = parseFloat(from.value);
+      to.value = rate && value >= 0 ? (from === usd ? value * rate : value / rate).toFixed(2) : '';
+    }
+
+    async function loadRate() {
+      if (rate || loading) return;
+      loading = true;
+      try {
+        const data = await (await fetch('https://open.er-api.com/v6/latest/USD')).json();
+        if (!data.rates || !data.rates.KES) throw new Error('No rate');
+        rate = data.rates.KES;
+        note.textContent = '1 USD = ' + rate.toFixed(2) + ' KSH (estimate, updated ' + new Date(data.time_last_update_unix * 1000).toLocaleDateString('en-GB') + ')';
+        convert(lastEdited);
+      } catch (err) {
+        note.textContent = 'Rate not available. Close and open to try again.';
+      }
+      loading = false;
+    }
+
+    usd.addEventListener('input', () => convert(usd));
+    ksh.addEventListener('input', () => convert(ksh));
+    ['fx', 'contact'].forEach((name) => {
+      el(name + '-btn').addEventListener('click', () => {
+        const menu = el(name + '-menu'), open = menu.hidden;
+        el('fx-menu').hidden = el('contact-menu').hidden = true;
+        menu.hidden = !open;
+        if (name === 'fx' && open) loadRate();
+      });
+    });
+    document.addEventListener('click', (e) => {
+      if (!el('tools').contains(e.target)) el('fx-menu').hidden = el('contact-menu').hidden = true;
+    });
   })();
   </script>
 </body>
