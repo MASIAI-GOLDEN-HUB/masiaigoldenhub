@@ -43,25 +43,36 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      position: relative;
     }
 
-    .brand {
+    #tools {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1.05rem;
+      gap: 8px;
+      position: relative;
     }
 
-    .brand-badge {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: var(--accent);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
+    .tool-menu {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 170px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      z-index: 1000;
+    }
+
+    .tool-menu[hidden],
+    #account-menu[hidden] {
+      display: none;
     }
 
     .account-bar {
@@ -69,20 +80,24 @@
       align-items: center;
       gap: 12px;
       font-size: 0.9rem;
+      position: relative;
     }
 
-    .balance-box {
-      background: var(--surface-alt);
+    #account-menu {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      margin-top: 6px;
+      background: var(--surface);
       border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 8px;
-      text-align: right;
-    }
-
-    .balance-box span {
-      display: block;
-      font-size: 0.75rem;
-      color: var(--muted);
+      border-radius: var(--radius);
+      padding: 12px;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      z-index: 1000;
     }
 
     .btn {
@@ -92,6 +107,10 @@
       font-weight: 600;
       font-size: 0.88rem;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .btn-primary {
@@ -275,8 +294,6 @@
       gap: 6px;
     }
 
-    .log-win { color: #15803d; font-weight: 600; }
-    .log-loss { color: #dc2626; font-weight: 600; }
     .log-info { color: var(--muted); }
 
     .run-bar {
@@ -328,27 +345,6 @@
       background: #dc2626;
     }
 
-    .exec-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text);
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 12px;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .exec-toggle input {
-      width: auto;
-      accent-color: #0d9488;
-      cursor: pointer;
-    }
-
     .pnl-badge {
       font-size: 0.85rem;
       font-weight: 700;
@@ -358,7 +354,6 @@
       border: 1px solid var(--border);
     }
 
-    /* Analysis Tool / Dcircles UI */
     .sub-tabs {
       display: flex;
       gap: 8px;
@@ -386,269 +381,6 @@
       color: #fff;
       border-color: #1d4ed8;
     }
-
-    .quote-banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: #f1f5f9;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 18px;
-      margin-top: 14px;
-    }
-
-    .quote-price {
-      font-size: clamp(1.35rem, 4vw, 1.9rem);
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      color: var(--text);
-    }
-
-    .last-digit-badge {
-      font-size: 1.5rem;
-      font-weight: 800;
-      color: #1d4ed8;
-      background: #dbeafe;
-      border: 2px solid #3b82f6;
-      border-radius: 10px;
-      min-width: 48px;
-      height: 48px;
-      display: grid;
-      place-items: center;
-    }
-
-    .dcircles-row {
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      padding: 18px 4px 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .digit-circle-wrap {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      flex: 0 0 auto;
-    }
-
-    .digit-pointer {
-      width: 0;
-      height: 0;
-      border-left: 7px solid transparent;
-      border-right: 7px solid transparent;
-      border-top: 9px solid #0f172a;
-      position: absolute;
-      top: -13px;
-      visibility: hidden;
-    }
-
-    .digit-circle-wrap.is-current .digit-pointer {
-      visibility: visible;
-    }
-
-    .digit-circle {
-      width: 58px;
-      height: 58px;
-      border-radius: 50%;
-      border: 2px solid var(--border);
-      background: #fff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      transition: transform 0.15s ease;
-    }
-
-    .digit-circle .d-num {
-      font-size: 1.05rem;
-      line-height: 1.1;
-    }
-
-    .digit-circle .d-pct {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    .digit-circle-wrap.is-current .digit-circle {
-      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.25);
-    }
-
-    .digit-circle-wrap.is-most .digit-circle {
-      background: #059669;
-      border-color: #059669;
-      color: #fff;
-    }
-
-    .digit-circle-wrap.is-most .digit-circle .d-pct {
-      color: #d1fae5;
-    }
-
-    .digit-circle-wrap.is-second-most .digit-circle {
-      background: #2563eb;
-      border-color: #2563eb;
-      color: #fff;
-    }
-
-    .digit-circle-wrap.is-second-most .digit-circle .d-pct {
-      color: #dbeafe;
-    }
-
-    .digit-circle-wrap.is-second-least .digit-circle {
-      background: #f59e0b;
-      border-color: #d97706;
-      color: #fff;
-    }
-
-    .digit-circle-wrap.is-second-least .digit-circle .d-pct {
-      color: #fef3c7;
-    }
-
-    .digit-circle-wrap.is-least .digit-circle {
-      background: #dc2626;
-      border-color: #dc2626;
-      color: #fff;
-    }
-
-    .digit-circle-wrap.is-least .digit-circle .d-pct {
-      color: #fee2e2;
-    }
-
-    .dcircles-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-top: 4px;
-      margin-bottom: 14px;
-    }
-
-    .stat-split-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-top: 10px;
-    }
-
-    .stat-split-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 14px;
-      margin-top: 10px;
-    }
-
-    .stat-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      background: #fff;
-      text-align: center;
-    }
-
-    .stat-card h4 {
-      font-size: 0.9rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .stat-card .stat-value {
-      font-size: 1.25rem;
-      font-weight: 800;
-      margin-bottom: 10px;
-    }
-
-    .stat-card .stat-value span {
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--muted);
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 8px;
-      background: #e2e8f0;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.2s ease;
-    }
-
-    .fill-green { background: #10b981; }
-    .fill-red { background: #ef4444; }
-    .fill-gray { background: #64748b; }
-
-    .badge-strip-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 14px;
-      margin-bottom: 8px;
-      font-size: 0.9rem;
-      font-weight: 700;
-    }
-
-    .badge-strip {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      white-space: nowrap;
-      padding-bottom: 6px;
-    }
-
-    .pill-dot {
-      flex: 0 0 auto;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-size: 0.78rem;
-      font-weight: 800;
-      color: #fff;
-    }
-
-    .pill-green { background: #10b981; }
-    .pill-red { background: #ef4444; }
-    .pill-gray { background: #64748b; }
-
-    .badge-pill {
-      display: inline-block;
-      background: #f1f5f9;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
-    @media (max-width: 640px) {
-      .dcircles-row {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 14px 8px;
-        justify-items: center;
-        overflow-x: visible;
-      }
-
-      .digit-circle {
-        width: 52px;
-        height: 52px;
-      }
-    }
   </style>
 </head>
 <body>
@@ -673,13 +405,13 @@
 
     <div class="account-bar" id="account-bar">
       <button class="btn btn-primary" id="login-btn" type="button">Log in</button>
-      <button class="btn btn-secondary" id="account-btn" type="button" hidden></button>
+      <button class="btn btn-secondary" id="account-btn" type="button" hidden>Demo Account</button>
       <div id="account-menu" hidden>
         <div style="display:flex; gap:8px;">
           <button class="btn btn-secondary" type="button" data-type="real" style="flex:1;">Real</button>
           <button class="btn btn-secondary" type="button" data-type="demo" style="flex:1;">Demo</button>
         </div>
-        <div id="account-list"></div>
+        <div id="account-list" class="status-note" style="margin-top:0;">Select Real or Demo to view session status.</div>
         <small id="fx-credit" hidden>KSH is an estimate. <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></small>
         <button class="btn btn-secondary" id="logout-btn" type="button">Log out</button>
       </div>
@@ -687,17 +419,17 @@
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Primary Navigation">
-    <button class="tab-btn active" data-target="tab-dashboard" onclick="openTab('tab-dashboard')">Dashboard</button>
-    <button class="tab-btn" data-target="tab-bot-builder" onclick="openTab('tab-bot-builder')">Bot Builder</button>
-    <button class="tab-btn" data-target="tab-free-bots" onclick="openTab('tab-free-bots')">Free Bots</button>
-    <button class="tab-btn" data-target="tab-bulk-trader" onclick="openTab('tab-bulk-trader')">Bulk Trader</button>
-    <button class="tab-btn" data-target="tab-analysis-tool" onclick="openTab('tab-analysis-tool')">Analysis Tool</button>
-    <button class="tab-btn" data-target="tab-copy-trading" onclick="openTab('tab-copy-trading')">Copy Trading</button>
-    <button class="tab-btn" data-target="tab-manual-trader" onclick="openTab('tab-manual-trader')">Manual Trader</button>
-    <button class="tab-btn" data-target="tab-tradingview" onclick="openTab('tab-tradingview')">TradingView</button>
-    <button class="tab-btn" data-target="tab-risk-calculator" onclick="openTab('tab-risk-calculator')">Risk Calculator</button>
-    <button class="tab-btn" data-target="tab-charts" onclick="openTab('tab-charts')">Charts</button>
-    <button class="tab-btn" data-target="tab-tutorials" onclick="openTab('tab-tutorials')">Tutorials</button>
+    <button class="tab-btn active" type="button" data-target="tab-dashboard" onclick="openTab('tab-dashboard')">Dashboard</button>
+    <button class="tab-btn" type="button" data-target="tab-bot-builder" onclick="openTab('tab-bot-builder')">Bot Builder</button>
+    <button class="tab-btn" type="button" data-target="tab-free-bots" onclick="openTab('tab-free-bots')">Free Bots</button>
+    <button class="tab-btn" type="button" data-target="tab-bulk-trader" onclick="openTab('tab-bulk-trader')">Bulk Trader</button>
+    <button class="tab-btn" type="button" data-target="tab-analysis-tool" onclick="openTab('tab-analysis-tool')">Analysis Tool</button>
+    <button class="tab-btn" type="button" data-target="tab-copy-trading" onclick="openTab('tab-copy-trading')">Copy Trading</button>
+    <button class="tab-btn" type="button" data-target="tab-manual-trader" onclick="openTab('tab-manual-trader')">Manual Trader</button>
+    <button class="tab-btn" type="button" data-target="tab-tradingview" onclick="openTab('tab-tradingview')">TradingView</button>
+    <button class="tab-btn" type="button" data-target="tab-risk-calculator" onclick="openTab('tab-risk-calculator')">Risk Calculator</button>
+    <button class="tab-btn" type="button" data-target="tab-charts" onclick="openTab('tab-charts')">Charts</button>
+    <button class="tab-btn" type="button" data-target="tab-tutorials" onclick="openTab('tab-tutorials')">Tutorials</button>
   </nav>
 
   <main class="container">
@@ -712,7 +444,7 @@
               <h3>Free Bots Library</h3>
               <p>Access 6 XML bot strategies hosted in <code>bots/</code> for download and testing.</p>
             </div>
-            <button class="btn btn-secondary" onclick="openTab('tab-free-bots')">Open Free Bots</button>
+            <button class="btn btn-secondary" type="button" onclick="openTab('tab-free-bots')">Open Free Bots</button>
           </div>
           <div class="bot-card">
             <div>
@@ -720,7 +452,7 @@
               <h3>Recovery &amp; Stake Sizing</h3>
               <p>Plan base stakes, multipliers, and max loss steps before running a bot.</p>
             </div>
-            <button class="btn btn-secondary" onclick="openTab('tab-risk-calculator')">Open Risk Calculator</button>
+            <button class="btn btn-secondary" type="button" onclick="openTab('tab-risk-calculator')">Open Risk Calculator</button>
           </div>
           <div class="bot-card">
             <div>
@@ -728,7 +460,7 @@
               <h3>Digit &amp; Market Analysis</h3>
               <p>Inspect digit frequencies and market setups before entering trades.</p>
             </div>
-            <button class="btn btn-secondary" onclick="openTab('tab-analysis-tool')">Open Analysis Tool</button>
+            <button class="btn btn-secondary" type="button" onclick="openTab('tab-analysis-tool')">Open Analysis Tool</button>
           </div>
         </div>
       </div>
@@ -959,35 +691,18 @@
           <button class="sub-tab-btn" type="button" onclick="openTab('tab-analysis-tool')">Tick Analyser</button>
         </div>
 
-        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
-          <div>
-            <h2>Dcircles Digit Analysis</h2>
-            <p>Live tick distribution, Even/Odd balance, and Over/Under breakdown.</p>
-          </div>
-        </div>
+        <h2>Dcircles Digit Analysis</h2>
+        <p>Live tick distribution, Even/Odd balance, and Over/Under breakdown.</p>
 
         <div class="form-grid">
           <div>
             <label for="analysis-market">Select Market</label>
             <select id="analysis-market">
               <option value="1HZ10V" selected>Volatility 10 (1s) Index</option>
-              <option value="1HZ15V">Volatility 15 (1s) Index</option>
               <option value="1HZ25V">Volatility 25 (1s) Index</option>
-              <option value="1HZ30V">Volatility 30 (1s) Index</option>
-              <option value="1HZ50V">Volatility 50 (1s) Index</option>
               <option value="1HZ75V">Volatility 75 (1s) Index</option>
-              <option value="1HZ90V">Volatility 90 (1s) Index</option>
               <option value="1HZ100V">Volatility 100 (1s) Index</option>
-              <option value="R_10">Volatility 10 Index</option>
-              <option value="R_25">Volatility 25 Index</option>
-              <option value="R_50">Volatility 50 Index</option>
-              <option value="R_75">Volatility 75 Index</option>
               <option value="R_100">Volatility 100 Index</option>
-              <option value="JD10">Jump 10 Index</option>
-              <option value="JD25">Jump 25 Index</option>
-              <option value="JD50">Jump 50 Index</option>
-              <option value="JD75">Jump 75 Index</option>
-              <option value="JD100">Jump 100 Index</option>
             </select>
           </div>
           <div>
@@ -1001,6 +716,169 @@
         </div>
       </div>
     </section>
+
+    <section id="tab-copy-trading" class="panel">
+      <div class="card">
+        <h2>Copy Trading</h2>
+        <p>Configure copy trading settings and monitor active copier status.</p>
+      </div>
+    </section>
+
+    <section id="tab-manual-trader" class="panel">
+      <div class="card">
+        <h2>Manual Trader</h2>
+        <p>Place single manual contracts quickly with your preferred market and stake.</p>
+      </div>
+    </section>
+
+    <section id="tab-tradingview" class="panel">
+      <div class="card">
+        <h2>TradingView</h2>
+        <p>Review multi-timeframe price action and setups.</p>
+      </div>
+    </section>
+
+    <section id="tab-risk-calculator" class="panel">
+      <div class="card">
+        <h2>Risk Calculator</h2>
+        <p>Calculate base stake, recovery progression, take profit, and stop loss limits before trading.</p>
+      </div>
+    </section>
+
+    <section id="tab-charts" class="panel">
+      <div class="card">
+        <h2>Charts</h2>
+        <p>Inspect live or historical synthetic index movement.</p>
+      </div>
+    </section>
+
+    <section id="tab-tutorials" class="panel">
+      <div class="card">
+        <h2>Tutorials</h2>
+        <p>Step-by-step guides on downloading XML bot files, testing on Demo, and managing risk.</p>
+      </div>
+    </section>
   </main>
+
+  <div class="run-bar">
+    <div class="run-bar-left">
+      <button class="btn-disclaimer" id="disclaimer-btn" type="button">Risk Disclaimer</button>
+      <button class="btn-run" id="run-btn" type="button">▶ Run</button>
+    </div>
+    <div class="run-bar-right">
+      <span class="pnl-badge" id="bar-pnl">P&amp;L: 0.00 USD</span>
+    </div>
+  </div>
+
+  <script>
+    function openTab(targetId) {
+      document.querySelectorAll('.panel').forEach(function (panel) {
+        panel.classList.toggle('active', panel.id === targetId);
+      });
+      document.querySelectorAll('.tab-btn').forEach(function (btn) {
+        btn.classList.toggle('active', btn.dataset.target === targetId);
+      });
+    }
+
+    function switchRunView(viewName) {
+      ['summary', 'transactions', 'journal'].forEach(function (name) {
+        var el = document.getElementById('run-view-' + name);
+        var btn = document.getElementById('view-' + name + '-btn');
+        if (el) el.hidden = (name !== viewName);
+        if (btn) {
+          btn.classList.toggle('btn-primary', name === viewName);
+          btn.classList.toggle('btn-secondary', name !== viewName);
+        }
+      });
+    }
+
+    (function () {
+      var themeBtn = document.getElementById('theme-btn');
+      var themeMenu = document.getElementById('theme-menu');
+      var contactBtn = document.getElementById('contact-btn');
+      var contactMenu = document.getElementById('contact-menu');
+      var loginBtn = document.getElementById('login-btn');
+      var accountBtn = document.getElementById('account-btn');
+      var accountMenu = document.getElementById('account-menu');
+      var logoutBtn = document.getElementById('logout-btn');
+      var disclaimerBtn = document.getElementById('disclaimer-btn');
+      var runBtn = document.getElementById('run-btn');
+      var isRunning = false;
+
+      function closeAllMenus() {
+        if (themeMenu) themeMenu.hidden = true;
+        if (contactMenu) contactMenu.hidden = true;
+        if (accountMenu) accountMenu.hidden = true;
+      }
+
+      if (themeBtn && themeMenu) {
+        themeBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var next = themeMenu.hidden;
+          closeAllMenus();
+          themeMenu.hidden = !next;
+        });
+      }
+
+      if (contactBtn && contactMenu) {
+        contactBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var next = contactMenu.hidden;
+          closeAllMenus();
+          contactMenu.hidden = !next;
+        });
+      }
+
+      if (loginBtn && accountMenu) {
+        loginBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var next = accountMenu.hidden;
+          closeAllMenus();
+          accountMenu.hidden = !next;
+        });
+      }
+
+      if (accountBtn && accountMenu) {
+        accountBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var next = accountMenu.hidden;
+          closeAllMenus();
+          accountMenu.hidden = !next;
+        });
+      }
+
+      if (logoutBtn && accountMenu) {
+        logoutBtn.addEventListener('click', function () {
+          accountMenu.hidden = true;
+          if (loginBtn) loginBtn.hidden = false;
+          if (accountBtn) accountBtn.hidden = true;
+        });
+      }
+
+      if (disclaimerBtn) {
+        disclaimerBtn.addEventListener('click', function () {
+          alert('Trading involves risk. Always test strategies on a Demo account first.');
+        });
+      }
+
+      if (runBtn) {
+        runBtn.addEventListener('click', function () {
+          isRunning = !isRunning;
+          runBtn.classList.toggle('is-running', isRunning);
+          runBtn.textContent = isRunning ? '■ Stop' : '▶ Run';
+          var status = document.getElementById('builder-status');
+          if (status) {
+            status.textContent = isRunning
+              ? 'Session armed/running — monitor Transactions and Journal below.'
+              : 'Session stopped — ready to run.';
+          }
+        });
+      }
+
+      document.addEventListener('click', function () {
+        closeAllMenus();
+      });
+    })();
+  </script>
 </body>
 </html>
