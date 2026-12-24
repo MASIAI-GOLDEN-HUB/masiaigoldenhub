@@ -561,12 +561,17 @@
       </div>
     </div>
 
-    <div class="account-bar">
-      <div class="balance-box">
-        <span>Demo Balance</span>
-        <strong>7,488.12 USD</strong>
+    <div class="account-bar" id="account-bar">
+      <button class="btn btn-primary" id="login-btn" type="button">Log in</button>
+      <button class="btn btn-secondary" id="account-btn" type="button" hidden></button>
+      <div id="account-menu" hidden>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-secondary" type="button" data-type="real" style="flex:1;">Real</button>
+          <button class="btn btn-secondary" type="button" data-type="demo" style="flex:1;">Demo</button>
+        </div>
+        <div id="account-list"></div>
+        <button class="btn btn-secondary" id="logout-btn" type="button">Log out</button>
       </div>
-      <button class="btn btn-primary" onclick="openTab('tab-copy-trading')">Connect / Trade</button>
     </div>
   </header>
 
@@ -1258,6 +1263,119 @@
     }
     [rcBalance, rcRiskPct, rcMult, rcSteps].forEach((el) => el.addEventListener('input', updateRiskCalc));
     updateRiskCalc();
+  </script>
+<style>
+    #account-bar { position: relative; }
+    #account-bar [hidden] { display: none !important; }
+    #account-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 1000; width: min(300px, 88vw); display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+    #account-list button { width: 100%; display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  </style>
+  <script>
+  (() => {
+    const APP_ID = '355hPiJB7yMmMeHiOQNdB';
+    const SITE = 'https://masiaigoldenhub.site';
+    const SERVER = 'https://masiai-login.mosesmark984.workers.dev';
+    const el = (id) => document.getElementById(id);
+    const tabs = document.querySelectorAll('#account-menu [data-type]');
+    let accounts = [], type = 'demo', selected = sessionStorage.getItem('account_id'), timer;
+
+    const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const random = () => base64url(crypto.getRandomValues(new Uint8Array(48)));
+    const money = (a) => Number(a.balance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + a.currency;
+
+    async function login() {
+      const verifier = random(), state = random();
+      sessionStorage.setItem('pkce_verifier', verifier);
+      sessionStorage.setItem('oauth_state', state);
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      location.href = 'https://auth.deriv.com/oauth2/auth?' + new URLSearchParams({
+        response_type: 'code', client_id: APP_ID, redirect_uri: SITE, scope: 'trade', state,
+        code_challenge: base64url(new Uint8Array(hash)), code_challenge_method: 'S256'
+      });
+    }
+
+    function logout() {
+      clearInterval(timer);
+      ['deriv_token', 'account_id'].forEach((k) => sessionStorage.removeItem(k));
+      accounts = []; selected = null;
+      el('login-btn').hidden = false;
+      el('account-btn').hidden = true;
+      el('account-menu').hidden = true;
+    }
+
+    function render() {
+      const current = accounts.find((a) => a.account_id === selected)
+        || accounts.find((a) => a.account_type === 'demo') || accounts[0];
+      selected = current ? current.account_id : null;
+      el('account-btn').textContent = current
+        ? (current.account_type === 'demo' ? 'Demo: ' : 'Real: ') + money(current) + ' ▾'
+        : 'No accounts ▾';
+      tabs.forEach((t) => t.classList.toggle('btn-primary', t.dataset.type === type));
+      const rows = accounts.filter((a) => a.account_type === type).map((a) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'btn ' + (a.account_id === selected ? 'btn-primary' : 'btn-secondary');
+        const name = document.createElement('span'), amount = document.createElement('strong');
+        name.textContent = a.account_id;
+        amount.textContent = money(a);
+        row.append(name, amount);
+        row.onclick = () => {
+          selected = a.account_id;
+          sessionStorage.setItem('account_id', selected);
+          el('account-menu').hidden = true;
+          render();
+        };
+        return row;
+      });
+      el('account-list').replaceChildren(...rows);
+      if (!rows.length) el('account-list').textContent = 'No ' + type + ' account found.';
+    }
+
+    async function loadAccounts() {
+      const res = await fetch(SERVER + '/accounts', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('deriv_token') } });
+      if (res.status === 401) return logout();
+      if (!res.ok) throw new Error('Could not load accounts (' + res.status + ')');
+      accounts = (await res.json()).data || [];
+      el('login-btn').hidden = true;
+      el('account-btn').hidden = false;
+      render();
+    }
+
+    async function start() {
+      const query = new URLSearchParams(location.search);
+      const code = query.get('code');
+      if (code || query.get('error')) {
+        const valid = query.get('state') === sessionStorage.getItem('oauth_state');
+        const verifier = sessionStorage.getItem('pkce_verifier');
+        history.replaceState(null, '', location.pathname + location.hash);
+        ['pkce_verifier', 'oauth_state'].forEach((k) => sessionStorage.removeItem(k));
+        if (query.get('error')) throw new Error(query.get('error_description') || 'Login was cancelled');
+        if (!valid) throw new Error('Login check failed. Please try again.');
+        const res = await fetch(SERVER + '/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, code_verifier: verifier })
+        });
+        const data = await res.json();
+        if (!data.access_token) throw new Error(data.error_description || 'Login failed (' + res.status + ')');
+        sessionStorage.setItem('deriv_token', data.access_token);
+      }
+      if (!sessionStorage.getItem('deriv_token')) return;
+      await loadAccounts();
+      timer = setInterval(() => loadAccounts().catch(console.error), 30000);
+    }
+
+    el('login-btn').onclick = login;
+    el('logout-btn').onclick = logout;
+    el('account-btn').onclick = () => {
+      el('account-menu').hidden = !el('account-menu').hidden;
+      const current = accounts.find((a) => a.account_id === selected);
+      if (current) type = current.account_type;
+      render();
+    };
+    tabs.forEach((t) => { t.onclick = () => { type = t.dataset.type; render(); }; });
+    start().catch((err) => alert(err.message));
+  })();
   </script>
 </body>
 </html>
