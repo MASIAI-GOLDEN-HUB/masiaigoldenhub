@@ -555,17 +555,14 @@
 <body>
   <header class="topbar">
     <div id="tools">
-      <button class="btn btn-secondary" id="fx-btn" type="button">KSH | USD</button>
-      <button class="btn btn-secondary" id="contact-btn" type="button" aria-label="Contact us">📞</button>
-      <div class="tool-menu" id="fx-menu" hidden>
-        <strong>Currency converter</strong>
-        <label for="fx-usd">USD</label>
-        <input id="fx-usd" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00">
-        <label for="fx-ksh">KSH</label>
-        <input id="fx-ksh" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00">
-        <small id="fx-note">Loading rate...</small>
-        <small><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></small>
+      <button class="btn btn-secondary" id="theme-btn" type="button" aria-label="Change theme">⋮</button>
+      <div class="tool-menu" id="theme-menu" hidden>
+        <strong>Theme</strong>
+        <button class="btn btn-secondary" type="button" data-theme-choice="light">☀️ Light</button>
+        <button class="btn btn-secondary" type="button" data-theme-choice="dark">🌙 Dark</button>
       </div>
+      <button class="btn btn-secondary" id="fx-btn" type="button">Show KSH</button>
+      <button class="btn btn-secondary" id="contact-btn" type="button" aria-label="Contact us">📞</button>
       <div class="tool-menu" id="contact-menu" hidden>
         <strong>Contact us</strong>
         <a class="btn btn-secondary" href="https://wa.me/254768233459" target="_blank" rel="noopener">WhatsApp</a>
@@ -584,6 +581,7 @@
           <button class="btn btn-secondary" type="button" data-type="demo" style="flex:1;">Demo</button>
         </div>
         <div id="account-list"></div>
+        <small id="fx-credit" hidden>KSH is an estimate. <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></small>
         <button class="btn btn-secondary" id="logout-btn" type="button">Log out</button>
       </div>
     </div>
@@ -791,7 +789,7 @@
         <div class="quote-banner">
           <div>
             <div style="font-size:0.75rem; color:var(--muted); font-weight:600;" id="analysis-mode-label">Simulated Sample · 1HZ10V</div>
-            <div class="quote-price" id="live-quote-price">9955.45</div>
+            <div class="quote-price" id="live-quote-price">--</div>
           </div>
           <div class="last-digit-badge" id="live-last-digit">5</div>
         </div>
@@ -1310,7 +1308,22 @@
 
     const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const random = () => base64url(crypto.getRandomValues(new Uint8Array(48)));
-    const money = (a) => Number(a.balance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + a.currency;
+    let rate = 0, inKsh = false;
+    const format = (value, currency) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + currency;
+    const money = (a) => inKsh && a.currency === 'USD' ? '≈ ' + format(a.balance * rate, 'KSH') : format(Number(a.balance), a.currency);
+
+    async function toggleCurrency() {
+      if (!accounts.length) return alert('Log in first to see your balance.');
+      if (!rate) {
+        const data = await (await fetch('https://open.er-api.com/v6/latest/USD')).json();
+        if (!data.rates || !data.rates.KES) throw new Error('Exchange rate not available. Try again.');
+        rate = data.rates.KES;
+      }
+      inKsh = !inKsh;
+      el('fx-btn').textContent = inKsh ? 'Show USD' : 'Show KSH';
+      el('fx-credit').hidden = !inKsh;
+      render();
+    }
 
     async function login() {
       const verifier = random(), state = random();
@@ -1407,6 +1420,7 @@
     }
 
     el('login-btn').onclick = login;
+    el('fx-btn').onclick = () => toggleCurrency().catch((err) => alert(err.message));
     el('logout-btn').onclick = logout;
     el('account-btn').onclick = () => {
       el('account-menu').hidden = !el('account-menu').hidden;
@@ -1427,43 +1441,40 @@
   <script>
   (() => {
     const el = (id) => document.getElementById(id);
-    const usd = el('fx-usd'), ksh = el('fx-ksh'), note = el('fx-note');
-    let rate = 0, loading = false, lastEdited = usd;
-
-    function convert(from) {
-      lastEdited = from;
-      const to = from === usd ? ksh : usd;
-      const value = parseFloat(from.value);
-      to.value = rate && value >= 0 ? (from === usd ? value * rate : value / rate).toFixed(2) : '';
-    }
-
-    async function loadRate() {
-      if (rate || loading) return;
-      loading = true;
-      try {
-        const data = await (await fetch('https://open.er-api.com/v6/latest/USD')).json();
-        if (!data.rates || !data.rates.KES) throw new Error('No rate');
-        rate = data.rates.KES;
-        note.textContent = '1 USD = ' + rate.toFixed(2) + ' KSH (estimate, updated ' + new Date(data.time_last_update_unix * 1000).toLocaleDateString('en-GB') + ')';
-        convert(lastEdited);
-      } catch (err) {
-        note.textContent = 'Rate not available. Close and open to try again.';
-      }
-      loading = false;
-    }
-
-    usd.addEventListener('input', () => convert(usd));
-    ksh.addEventListener('input', () => convert(ksh));
-    ['fx', 'contact'].forEach((name) => {
-      el(name + '-btn').addEventListener('click', () => {
-        const menu = el(name + '-menu'), open = menu.hidden;
-        el('fx-menu').hidden = el('contact-menu').hidden = true;
-        menu.hidden = !open;
-        if (name === 'fx' && open) loadRate();
-      });
-    });
+    el('contact-btn').addEventListener('click', () => { el('contact-menu').hidden = !el('contact-menu').hidden; });
     document.addEventListener('click', (e) => {
-      if (!el('tools').contains(e.target)) el('fx-menu').hidden = el('contact-menu').hidden = true;
+      if (!el('tools').contains(e.target)) el('contact-menu').hidden = true;
+    });
+  })();
+  </script>
+<style>
+    html[data-theme="dark"] { color-scheme: dark; --bg: #0b0f14; --surface: #141a22; --surface-alt: #1b232e; --text: #e8edf4; --muted: #a3b1c2; --border: #2c3746; --ok: #4ade80; --ok-bg: #12351f; }
+    html[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+    html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] .digit-circle, html[data-theme="dark"] .stat-card { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    html[data-theme="dark"] .quote-banner, html[data-theme="dark"] .badge-pill, html[data-theme="dark"] .progress-track { background: #222c39; color: var(--text); }
+    html[data-theme="dark"] .btn-secondary { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    html[data-theme="dark"] .digit-pointer { border-top-color: #e8edf4; }
+    html[data-theme="dark"] .real-money { color: #4ade80; }
+    html[data-theme="dark"] .digit-circle-wrap.is-most .digit-circle { background: #059669; border-color: #059669; color: #fff; }
+    html[data-theme="dark"] .digit-circle-wrap.is-second-most .digit-circle { background: #2563eb; border-color: #2563eb; color: #fff; }
+    html[data-theme="dark"] .digit-circle-wrap.is-second-least .digit-circle { background: #f59e0b; border-color: #d97706; color: #fff; }
+    html[data-theme="dark"] .digit-circle-wrap.is-least .digit-circle { background: #dc2626; border-color: #dc2626; color: #fff; }
+  </style>
+  <script>
+  (() => {
+    const menu = document.getElementById('theme-menu'), button = document.getElementById('theme-btn');
+    const apply = (theme) => { document.documentElement.dataset.theme = theme; };
+    let saved = 'light';
+    try { saved = localStorage.getItem('theme') || 'light'; } catch (e) {}
+    apply(saved);
+    button.addEventListener('click', () => { menu.hidden = !menu.hidden; });
+    menu.querySelectorAll('[data-theme-choice]').forEach((choice) => choice.addEventListener('click', () => {
+      apply(choice.dataset.themeChoice);
+      try { localStorage.setItem('theme', choice.dataset.themeChoice); } catch (e) {}
+      menu.hidden = true;
+    }));
+    document.addEventListener('click', (e) => {
+      if (!button.contains(e.target) && !menu.contains(e.target)) menu.hidden = true;
     });
   })();
   </script>
