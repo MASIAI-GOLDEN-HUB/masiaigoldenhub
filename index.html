@@ -1268,7 +1268,10 @@
     #account-bar { position: relative; }
     #account-bar [hidden] { display: none !important; }
     #account-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 1000; width: min(300px, 88vw); display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
-    #account-list button { width: 100%; display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .real-money { color: #15803d; }
+    #account-btn { display: inline-flex; align-items: center; gap: 8px; }
+    #account-list button.is-selected { border: 2px solid var(--accent); }
+    #account-list button { align-items: center; width: 100%; display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
   </style>
   <script>
   (() => {
@@ -1277,6 +1280,18 @@
     const SERVER = 'https://masiai-login.mosesmark984.workers.dev';
     const el = (id) => document.getElementById(id);
     const tabs = document.querySelectorAll('#account-menu [data-type]');
+    // US flag, drawn so that it also shows on Windows
+    function flag() {
+      const img = document.createElement('img');
+      img.alt = 'US';
+      img.style.cssText = 'width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none';
+      let stripes = '';
+      for (let i = 0; i < 13; i += 2) stripes += `<rect y="${i}" width="13" height="1" fill="#b22234"/>`;
+      let stars = '';
+      for (let y = 1; y < 7; y += 2) for (let x = 1.5; x < 8; x += 2) stars += `<circle cx="${x}" cy="${y}" r=".45" fill="#fff"/>`;
+      img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 13"><rect width="13" height="13" fill="#fff"/>${stripes}<rect width="8" height="7" fill="#3c3b6e"/>${stars}</svg>`);
+      return img;
+    }
     let accounts = [], type = 'demo', selected = sessionStorage.getItem('account_id'), timer;
 
     const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1307,17 +1322,29 @@
       const current = accounts.find((a) => a.account_id === selected)
         || accounts.find((a) => a.account_type === 'demo') || accounts[0];
       selected = current ? current.account_id : null;
-      el('account-btn').textContent = current
-        ? (current.account_type === 'demo' ? 'Demo: ' : 'Real: ') + money(current) + ' ▾'
-        : 'No accounts ▾';
+      if (!current) {
+        el('account-btn').textContent = 'No accounts ▾';
+      } else if (current.account_type === 'real') {
+        const figure = document.createElement('strong');
+        figure.className = 'real-money';
+        figure.textContent = money(current);
+        el('account-btn').replaceChildren(flag(), figure, '▾');
+      } else {
+        el('account-btn').textContent = 'Demo: ' + money(current) + ' ▾';
+      }
       tabs.forEach((t) => t.classList.toggle('btn-primary', t.dataset.type === type));
       const rows = accounts.filter((a) => a.account_type === type).map((a) => {
         const row = document.createElement('button');
         row.type = 'button';
-        row.className = 'btn ' + (a.account_id === selected ? 'btn-primary' : 'btn-secondary');
+        row.className = 'btn btn-secondary' + (a.account_id === selected ? ' is-selected' : '');
         const name = document.createElement('span'), amount = document.createElement('strong');
         name.textContent = a.account_id;
         amount.textContent = money(a);
+        if (a.account_type === 'real') {
+          amount.className = 'real-money';
+          name.style.cssText = 'display:flex;align-items:center;gap:8px';
+          name.prepend(flag());
+        }
         row.append(name, amount);
         row.onclick = () => {
           selected = a.account_id;
