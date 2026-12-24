@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bot_strategy name="Masiai Flexi Over/Under" format="xml">
+  <market symbol="1HZ75V" label="Volatility 75 (1s) Index" />
+  <trade contract_type="DIGITOVER" duration="1" duration_unit="t" currency="USD">
+    <initial_prediction>7</initial_prediction>
+    <recovery_prediction>6</recovery_prediction>
+    <stake>5.00</stake>
+    <multiplier>2.00</multiplier>
+  </trade>
+  <risk>
+    <take_profit>100.00</take_profit>
+    <stop_loss>1000.00</stop_loss>
+  </risk>
+</bot_strategy>
