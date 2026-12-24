@@ -31,6 +31,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
+      padding-bottom: 76px;
     }
 
     header.topbar {
@@ -202,7 +203,7 @@
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 14px;
       margin-top: 14px;
     }
@@ -257,6 +258,104 @@
       background: var(--surface-alt);
       border: 1px solid var(--border);
       font-size: 0.88rem;
+    }
+
+    .trade-log {
+      margin-top: 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-win { color: #15803d; font-weight: 600; }
+    .log-loss { color: #dc2626; font-weight: 600; }
+    .log-info { color: var(--muted); }
+
+    .run-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 999;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .run-bar-left, .run-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-disclaimer {
+      background: #facc15;
+      color: #0f172a;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .btn-run {
+      background: #0d9488;
+      color: #fff;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 18px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .btn-run.is-running {
+      background: #dc2626;
+    }
+
+    .exec-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .exec-toggle input {
+      width: auto;
+      accent-color: #0d9488;
+      cursor: pointer;
+    }
+
+    .pnl-badge {
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
     }
 
     /* Analysis Tool / Dcircles UI */
@@ -638,7 +737,7 @@
     <section id="tab-bot-builder" class="panel">
       <div class="card">
         <h2>Bot Builder</h2>
-        <p>Configure your strategy parameters, market index, contract type, and XML bot workflow.</p>
+        <p>Configure your strategy parameters, then hit <strong>Run</strong> in the bottom bar to start trading on your active account.</p>
         <div class="form-grid">
           <div>
             <label for="bot-name">Bot Name</label>
@@ -647,34 +746,67 @@
           <div>
             <label for="bot-market">Volatility Market</label>
             <select id="bot-market">
-              <option>Volatility 10 (1s) Index</option>
-              <option>Volatility 25 (1s) Index</option>
-              <option>Volatility 75 (1s) Index</option>
-              <option>Volatility 100 (1s) Index</option>
-              <option>Volatility 25 Index</option>
-              <option>Volatility 50 Index</option>
-              <option>Volatility 75 Index</option>
-              <option>Volatility 100 Index</option>
+              <option value="1HZ10V">Volatility 10 (1s) Index</option>
+              <option value="1HZ25V">Volatility 25 (1s) Index</option>
+              <option value="1HZ75V" selected>Volatility 75 (1s) Index</option>
+              <option value="1HZ100V">Volatility 100 (1s) Index</option>
+              <option value="R_25">Volatility 25 Index</option>
+              <option value="R_50">Volatility 50 Index</option>
+              <option value="R_75">Volatility 75 Index</option>
+              <option value="R_100">Volatility 100 Index</option>
             </select>
           </div>
           <div>
             <label for="bot-contract">Contract Type</label>
             <select id="bot-contract">
-              <option>Digits Over / Under</option>
-              <option>Matches / Differs</option>
-              <option>Even / Odd</option>
-              <option>Rise / Fall</option>
+              <option value="DIGITOVER">Digits Over</option>
+              <option value="DIGITUNDER">Digits Under</option>
+              <option value="DIGITEVEN">Even</option>
+              <option value="DIGITODD">Odd</option>
+              <option value="CALL">Rise</option>
+              <option value="PUT">Fall</option>
             </select>
           </div>
+          <div>
+            <label for="bot-stake">Stake (USD)</label>
+            <input id="bot-stake" type="number" value="5" step="0.01" min="0.35" />
+          </div>
+          <div>
+            <label for="bot-pred">Initial Prediction (0–9)</label>
+            <input id="bot-pred" type="number" value="7" min="0" max="9" />
+          </div>
+          <div>
+            <label for="bot-rec-pred">Recovery Prediction (0–9)</label>
+            <input id="bot-rec-pred" type="number" value="6" min="0" max="9" />
+          </div>
+          <div>
+            <label for="bot-ticks">Ticks</label>
+            <input id="bot-ticks" type="number" value="1" min="1" max="10" />
+          </div>
+          <div>
+            <label for="bot-mult">Recovery Multiplier</label>
+            <input id="bot-mult" type="number" value="2" step="0.01" min="1" />
+          </div>
+          <div>
+            <label for="bot-tp">Take Profit (USD)</label>
+            <input id="bot-tp" type="number" value="100" step="0.01" min="0.01" />
+          </div>
+          <div>
+            <label for="bot-sl">Stop Loss (USD)</label>
+            <input id="bot-sl" type="number" value="1000" step="0.01" min="0" />
+          </div>
         </div>
-        <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under on Volatility 75 (1s) Index (Digits Over / Under).</div>
+        <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under on Volatility 75 (1s) Index (DIGITOVER) — Ready to run.</div>
+        <div class="trade-log" id="trade-log">
+          <div class="log-info">[Ready] Log in with a funded Demo account, check your settings, and click Run below.</div>
+        </div>
       </div>
     </section>
 
     <section id="tab-free-bots" class="panel">
       <div class="card">
         <h2>Free Bots</h2>
-        <p>Select any of the 6 preset strategies below to load its settings directly into Bot Builder (in-app only, no file downloads).</p>
+        <p>Select any of the 6 preset strategies below to load its settings directly into Bot Builder.</p>
         <div class="grid-3">
           <div class="bot-card">
             <div>
@@ -982,6 +1114,20 @@
     </section>
   </main>
 
+  <div class="run-bar">
+    <div class="run-bar-left">
+      <button class="btn-disclaimer" type="button" onclick="alert('Trading synthetic indices carries risk of loss. Always test bots on a Demo account first and use strict Stop Loss limits.')">Risk Disclaimer</button>
+      <button class="btn-run" id="bot-run-btn" type="button">▶ Run</button>
+    </div>
+    <div class="run-bar-right">
+      <span class="pnl-badge" id="bot-pnl-badge">P&amp;L: 0.00 USD</span>
+      <label class="exec-toggle" for="fast-exec-toggle">
+        <input id="fast-exec-toggle" type="checkbox" checked />
+        <span>Execution: FAST</span>
+      </label>
+    </div>
+  </div>
+
   <script>
     const tabButtons = document.querySelectorAll('.tab-btn');
     const panels = document.querySelectorAll('.panel');
@@ -1002,10 +1148,8 @@
     const BOT_PRESETS = {
       flexi_ou: {
         name: 'Masiai Flexi Over/Under',
-        market: 'Volatility 75 (1s) Index',
-        contract: 'Digits Over / Under',
         symbol: '1HZ75V',
-        strategy: 1,
+        contract: 'DIGITOVER',
         initialPrediction: 7,
         recoveryPrediction: 6,
         stake: 5,
@@ -1016,10 +1160,8 @@
       },
       masiai_apex: {
         name: 'Masiai Apex',
-        market: 'Volatility 100 (1s) Index',
-        contract: 'Digits Over / Under',
         symbol: '1HZ100V',
-        strategy: 2,
+        contract: 'DIGITOVER',
         initialPrediction: 1,
         recoveryPrediction: 1,
         stake: 0.5,
@@ -1030,10 +1172,8 @@
       },
       alpha_2025: {
         name: '2025 Alpha Version 2025',
-        market: 'Volatility 100 Index',
-        contract: 'Digits Over / Under',
         symbol: 'R_100',
-        strategy: 2,
+        contract: 'DIGITOVER',
         initialPrediction: 5,
         recoveryPrediction: 5,
         stake: 50,
@@ -1044,10 +1184,8 @@
       },
       candle_mine_v2: {
         name: 'Updated Version Of Candle Mine',
-        market: 'Volatility 100 Index',
-        contract: 'Even / Odd',
         symbol: 'R_100',
-        strategy: 1,
+        contract: 'DIGITEVEN',
         initialPrediction: 0,
         recoveryPrediction: 0,
         stake: 0.35,
@@ -1058,26 +1196,20 @@
       },
       expert_wager_v3: {
         name: 'Updated Expert Wager Version 3',
-        market: 'Volatility 10 (1s) Index',
-        contract: 'Even / Odd',
         symbol: '1HZ10V',
-        strategy: 1,
+        contract: 'DIGITEVEN',
         initialPrediction: 0,
         recoveryPrediction: 0,
         stake: 10,
         multiplier: 2,
-        maxLevel: 4,
         ticks: 1,
         takeProfit: 50,
         stopLoss: 0
       },
       dp_entry_v1: {
         name: 'Dp Entry point Bot V1',
-        market: 'Volatility 25 (1s) Index',
-        contract: 'Digits Over / Under',
         symbol: '1HZ25V',
-        strategy: 2,
-        entryPoint: 7,
+        contract: 'DIGITOVER',
         initialPrediction: 2,
         recoveryPrediction: 2,
         stake: 5,
@@ -1088,24 +1220,188 @@
       }
     };
 
+    function appendLog(msg, type = 'info') {
+      const logEl = document.getElementById('trade-log');
+      if (!logEl) return;
+      const line = document.createElement('div');
+      line.className = type === 'win' ? 'log-win' : type === 'loss' ? 'log-loss' : 'log-info';
+      const time = new Date().toLocaleTimeString();
+      line.textContent = `[${time}] ${msg}`;
+      logEl.prepend(line);
+      while (logEl.children.length > 60) logEl.removeChild(logEl.lastChild);
+    }
+
     function loadBotPreset(key) {
       const preset = BOT_PRESETS[key];
       if (!preset) return;
 
-      const nameEl = document.getElementById('bot-name');
-      const marketEl = document.getElementById('bot-market');
-      const contractEl = document.getElementById('bot-contract');
+      document.getElementById('bot-name').value = preset.name;
+      document.getElementById('bot-market').value = preset.symbol;
+      document.getElementById('bot-contract').value = preset.contract;
+      document.getElementById('bot-stake').value = preset.stake;
+      document.getElementById('bot-pred').value = preset.initialPrediction;
+      document.getElementById('bot-rec-pred').value = preset.recoveryPrediction;
+      document.getElementById('bot-ticks').value = preset.ticks;
+      document.getElementById('bot-mult').value = preset.multiplier;
+      document.getElementById('bot-tp').value = preset.takeProfit;
+      document.getElementById('bot-sl').value = preset.stopLoss;
+
       const statusEl = document.getElementById('builder-status');
-
-      if (nameEl) nameEl.value = preset.name;
-      if (marketEl) marketEl.value = preset.market;
-      if (contractEl) contractEl.value = preset.contract;
-      if (statusEl) {
-        statusEl.textContent = `Active Strategy: ${preset.name} on ${preset.market} (${preset.contract}) — Stake: ${preset.stake} USD, Multiplier: ${preset.multiplier}x, TP: ${preset.takeProfit}, SL: ${preset.stopLoss}.`;
-      }
-
+      statusEl.textContent = `Active Strategy: ${preset.name} on ${preset.symbol} (${preset.contract}) — Stake: ${preset.stake} USD, Mult: ${preset.multiplier}x, TP: ${preset.takeProfit}, SL: ${preset.stopLoss}.`;
+      appendLog(`Loaded preset: ${preset.name} (${preset.symbol}).`);
       openTab('tab-bot-builder');
     }
+
+    let botRunning = false;
+    let botSocket = null;
+    let sessionPnL = 0;
+    let currentStake = 0;
+    let inRecovery = false;
+    const runBtn = document.getElementById('bot-run-btn');
+    const pnlBadge = document.getElementById('bot-pnl-badge');
+
+    function updatePnlUi() {
+      pnlBadge.textContent = `P&L: ${sessionPnL.toFixed(2)} USD`;
+      pnlBadge.style.color = sessionPnL > 0 ? '#15803d' : sessionPnL < 0 ? '#dc2626' : '';
+    }
+
+    function stopBot(reason = 'Stopped by user.') {
+      botRunning = false;
+      runBtn.textContent = '▶ Run';
+      runBtn.classList.remove('is-running');
+      if (botSocket) {
+        botSocket.onclose = null;
+        botSocket.close();
+        botSocket = null;
+      }
+      appendLog(reason, 'info');
+    }
+
+    function requestNextProposal() {
+      if (!botRunning || !botSocket || botSocket.readyState !== WebSocket.OPEN) return;
+      const symbol = document.getElementById('bot-market').value;
+      const contractType = document.getElementById('bot-contract').value;
+      const ticks = Math.max(1, parseInt(document.getElementById('bot-ticks').value || '1', 10));
+      const pred = inRecovery
+        ? parseInt(document.getElementById('bot-rec-pred').value || '0', 10)
+        : parseInt(document.getElementById('bot-pred').value || '0', 10);
+
+      const req = {
+        proposal: 1,
+        amount: Number(currentStake.toFixed(2)),
+        basis: 'stake',
+        contract_type: contractType,
+        currency: 'USD',
+        duration: ticks,
+        duration_unit: 't',
+        symbol
+      };
+      if (contractType === 'DIGITOVER' || contractType === 'DIGITUNDER') {
+        req.barrier = String(pred);
+      }
+      botSocket.send(JSON.stringify(req));
+    }
+
+    function startBot() {
+      const token = sessionStorage.getItem('deriv_token') || document.getElementById('deriv-token').value.trim();
+      if (!token) {
+        alert('Please log in first (or paste a Deriv API token in Copy Trading) before running a bot.');
+        return;
+      }
+
+      botRunning = true;
+      sessionPnL = 0;
+      inRecovery = false;
+      currentStake = Math.max(0.35, parseFloat(document.getElementById('bot-stake').value || '0.35'));
+      updatePnlUi();
+
+      runBtn.textContent = '■ Stop';
+      runBtn.classList.add('is-running');
+      openTab('tab-bot-builder');
+      appendLog(`Starting ${document.getElementById('bot-name').value}...`);
+
+      const socket = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+      botSocket = socket;
+
+      socket.onopen = () => {
+        socket.send(JSON.stringify({ authorize: token }));
+      };
+
+      socket.onmessage = (event) => {
+        if (!botRunning) return;
+        const data = JSON.parse(event.data);
+
+        if (data.error) {
+          stopBot(`API Error: ${data.error.message}`);
+          return;
+        }
+
+        if (data.msg_type === 'authorize') {
+          appendLog(`Authorized as ${data.authorize.loginid} (${Number(data.authorize.balance).toFixed(2)} ${data.authorize.currency}).`);
+          requestNextProposal();
+        } else if (data.msg_type === 'proposal' && data.proposal) {
+          socket.send(JSON.stringify({
+            buy: data.proposal.id,
+            price: data.proposal.ask_price
+          }));
+        } else if (data.msg_type === 'buy' && data.buy) {
+          appendLog(`Bought contract #${data.buy.contract_id} for ${Number(data.buy.buy_price).toFixed(2)} USD.`);
+          socket.send(JSON.stringify({
+            proposal_open_contract: 1,
+            contract_id: data.buy.contract_id,
+            subscribe: 1
+          }));
+        } else if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract) {
+          const poc = data.proposal_open_contract;
+          if (!poc.is_sold) return;
+
+          if (data.subscription && data.subscription.id) {
+            socket.send(JSON.stringify({ forget: data.subscription.id }));
+          }
+
+          const profit = Number(poc.profit || 0);
+          sessionPnL += profit;
+          updatePnlUi();
+
+          const baseStake = Math.max(0.35, parseFloat(document.getElementById('bot-stake').value || '0.35'));
+          const mult = Math.max(1, parseFloat(document.getElementById('bot-mult').value || '1'));
+          const tp = Math.max(0.01, parseFloat(document.getElementById('bot-tp').value || '100'));
+          const sl = Math.max(0, parseFloat(document.getElementById('bot-sl').value || '0'));
+
+          if (profit >= 0) {
+            inRecovery = false;
+            currentStake = baseStake;
+            appendLog(`WIN #${poc.contract_id}: +${profit.toFixed(2)} USD (Total: ${sessionPnL.toFixed(2)} USD)`, 'win');
+          } else {
+            inRecovery = true;
+            currentStake = Math.max(0.35, currentStake * mult);
+            appendLog(`LOSS #${poc.contract_id}: ${profit.toFixed(2)} USD (Next stake: ${currentStake.toFixed(2)} USD)`, 'loss');
+          }
+
+          if (sessionPnL >= tp) {
+            stopBot(`Take Profit reached (+${sessionPnL.toFixed(2)} USD).`);
+            return;
+          }
+          if (sl > 0 && sessionPnL <= -sl) {
+            stopBot(`Stop Loss reached (${sessionPnL.toFixed(2)} USD).`);
+            return;
+          }
+
+          const fast = document.getElementById('fast-exec-toggle').checked;
+          setTimeout(requestNextProposal, fast ? 50 : 1200);
+        }
+      };
+
+      socket.onerror = () => stopBot('WebSocket connection error.');
+      socket.onclose = () => {
+        if (botRunning) stopBot('Connection closed.');
+      };
+    }
+
+    runBtn.addEventListener('click', () => {
+      if (botRunning) stopBot();
+      else startBot();
+    });
 
     const bulkRuns = document.getElementById('bulk-runs');
     const bulkStake = document.getElementById('bulk-stake');
