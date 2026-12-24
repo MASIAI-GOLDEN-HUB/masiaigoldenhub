@@ -797,8 +797,74 @@
           </div>
         </div>
         <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under on Volatility 75 (1s) Index (DIGITOVER) — Ready to run.</div>
-        <div class="trade-log" id="trade-log">
-          <div class="log-info">[Ready] Log in with a funded Demo account, check your settings, and click Run below.</div>
+
+        <div style="margin-top:16px; border:1px solid var(--border); border-radius:var(--radius); padding:16px; background:var(--surface-alt);">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-secondary" id="view-summary-btn" type="button" onclick="switchRunView('summary')">Summary</button>
+              <button class="btn btn-primary" id="view-transactions-btn" type="button" onclick="switchRunView('transactions')">Transactions</button>
+              <button class="btn btn-secondary" id="view-journal-btn" type="button" onclick="switchRunView('journal')">Journal</button>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-secondary" id="bot-pause-btn" type="button">❚❚ Pause</button>
+              <button class="btn btn-secondary" id="bot-stop-btn" type="button">■ Stop</button>
+            </div>
+          </div>
+
+          <div id="run-view-transactions" class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contract</th>
+                  <th>Entry / Exit Spot</th>
+                  <th>Buy Price</th>
+                  <th>P&amp;L</th>
+                </tr>
+              </thead>
+              <tbody id="tx-table-body">
+                <tr>
+                  <td colspan="4" style="color:var(--muted);">No contracts executed yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="run-view-summary" hidden>
+            <p style="font-size:0.88rem; color:var(--muted);">Live session totals update automatically as contracts settle.</p>
+          </div>
+
+          <div id="run-view-journal" hidden>
+            <div class="trade-log" id="trade-log">
+              <div class="log-info">[Ready] Log in with a funded Demo account, check your settings, and click Run below.</div>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-top:14px;">
+            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
+              <div style="font-size:0.78rem; color:var(--muted);">Total stake</div>
+              <div id="stat-total-stake" style="font-weight:800; font-size:1.05rem;">0.00 USD</div>
+            </div>
+            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
+              <div style="font-size:0.78rem; color:var(--muted);">Total payout</div>
+              <div id="stat-total-payout" style="font-weight:800; font-size:1.05rem;">0.00 USD</div>
+            </div>
+            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
+              <div style="font-size:0.78rem; color:var(--muted);">No. of runs</div>
+              <div id="stat-runs" style="font-weight:800; font-size:1.05rem;">0</div>
+            </div>
+            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
+              <div style="font-size:0.78rem; color:var(--muted);">Contracts lost</div>
+              <div id="stat-lost" style="font-weight:800; font-size:1.05rem;">0</div>
+            </div>
+            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
+              <div style="font-size:0.78rem; color:var(--muted);">Contracts won</div>
+              <div id="stat-won" style="font-weight:800; font-size:1.05rem;">0</div>
+            </div>
+            <div class="card" style="margin-bottom:0; padding:12px; text-align:center;">
+              <div style="font-size:0.78rem; color:var(--muted);">Total profit/loss</div>
+              <div id="stat-pnl" style="font-weight:800; font-size:1.05rem;">0.00 USD</div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -947,7 +1013,7 @@
 
         <div class="quote-banner">
           <div>
-            <div style="font-size:0.75rem; color:var(--muted); font-weight:600;" id="analysis-mode-label">Simulated Sample · 1HZ10V</div>
+            <div style="font-size:0.75rem; color:var(--muted); font-weight:600;" id="analysis-mode-label">Connecting · 1HZ10V...</div>
             <div class="quote-price" id="live-quote-price">--</div>
           </div>
           <div class="last-digit-badge" id="live-last-digit">5</div>
@@ -955,7 +1021,7 @@
 
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:16px;">
           <h3 style="font-size:1rem;" id="dist-heading">Last 1000 ticks digit distribution</h3>
-          <span class="badge-pill" id="ticks-counter-badge">1000/1000</span>
+          <span class="badge-pill" id="ticks-counter-badge">0/1000</span>
         </div>
 
         <div class="dcircles-row" id="dcircles-container"></div>
@@ -1253,20 +1319,93 @@
     }
 
     let botRunning = false;
+    let botPaused = false;
     let botSocket = null;
     let sessionPnL = 0;
     let currentStake = 0;
     let inRecovery = false;
+    let runStats = { stake: 0, payout: 0, runs: 0, won: 0, lost: 0 };
+
     const runBtn = document.getElementById('bot-run-btn');
+    const pauseBtn = document.getElementById('bot-pause-btn');
+    const stopBtn = document.getElementById('bot-stop-btn');
     const pnlBadge = document.getElementById('bot-pnl-badge');
 
+    function switchRunView(view) {
+      ['summary', 'transactions', 'journal'].forEach((v) => {
+        const panel = document.getElementById(`run-view-${v}`);
+        const btn = document.getElementById(`view-${v}-btn`);
+        if (panel) panel.hidden = v !== view;
+        if (btn) btn.className = v === view ? 'btn btn-primary' : 'btn btn-secondary';
+      });
+    }
+
     function updatePnlUi() {
-      pnlBadge.textContent = `P&L: ${sessionPnL.toFixed(2)} USD`;
+      const sign = sessionPnL > 0 ? '+' : '';
+      pnlBadge.textContent = `P&L: ${sign}${sessionPnL.toFixed(2)} USD`;
       pnlBadge.style.color = sessionPnL > 0 ? '#15803d' : sessionPnL < 0 ? '#dc2626' : '';
+
+      const statPnl = document.getElementById('stat-pnl');
+      if (statPnl) {
+        statPnl.textContent = `${sign}${sessionPnL.toFixed(2)} USD`;
+        statPnl.style.color = sessionPnL > 0 ? '#15803d' : sessionPnL < 0 ? '#dc2626' : '';
+      }
+    }
+
+    function resetRunStats() {
+      runStats = { stake: 0, payout: 0, runs: 0, won: 0, lost: 0 };
+      sessionPnL = 0;
+      document.getElementById('stat-total-stake').textContent = '0.00 USD';
+      document.getElementById('stat-total-payout').textContent = '0.00 USD';
+      document.getElementById('stat-runs').textContent = '0';
+      document.getElementById('stat-won').textContent = '0';
+      document.getElementById('stat-lost').textContent = '0';
+      updatePnlUi();
+      const tbody = document.getElementById('tx-table-body');
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No contracts executed yet.</td></tr>';
+      }
+    }
+
+    function recordContractResult({ contractId, entrySpot, exitSpot, buyPrice, profit }) {
+      const stakeVal = Number(buyPrice || 0);
+      const profitVal = Number(profit || 0);
+      const payoutVal = Math.max(0, stakeVal + profitVal);
+
+      runStats.stake += stakeVal;
+      runStats.payout += payoutVal;
+      runStats.runs += 1;
+      sessionPnL += profitVal;
+      if (profitVal >= 0) runStats.won += 1;
+      else runStats.lost += 1;
+
+      document.getElementById('stat-total-stake').textContent = `${runStats.stake.toFixed(2)} USD`;
+      document.getElementById('stat-total-payout').textContent = `${runStats.payout.toFixed(2)} USD`;
+      document.getElementById('stat-runs').textContent = String(runStats.runs);
+      document.getElementById('stat-won').textContent = String(runStats.won);
+      document.getElementById('stat-lost').textContent = String(runStats.lost);
+      updatePnlUi();
+
+      const tbody = document.getElementById('tx-table-body');
+      if (!tbody) return;
+      if (runStats.runs === 1) tbody.innerHTML = '';
+
+      const tr = document.createElement('tr');
+      const pnlColor = profitVal >= 0 ? '#15803d' : '#dc2626';
+      const pnlText = `${profitVal >= 0 ? '+' : ''}${profitVal.toFixed(2)} USD`;
+      tr.innerHTML = `
+        <td>#${contractId}</td>
+        <td>${entrySpot ?? '-'} → ${exitSpot ?? '-'}</td>
+        <td>${stakeVal.toFixed(2)} USD</td>
+        <td style="font-weight:700; color:${pnlColor};">${pnlText}</td>
+      `;
+      tbody.prepend(tr);
     }
 
     function stopBot(reason = 'Stopped by user.') {
       botRunning = false;
+      botPaused = false;
+      pauseBtn.textContent = '❚❚ Pause';
       runBtn.textContent = '▶ Run';
       runBtn.classList.remove('is-running');
       if (botSocket) {
@@ -1278,7 +1417,7 @@
     }
 
     function requestNextProposal() {
-      if (!botRunning || !botSocket || botSocket.readyState !== WebSocket.OPEN) return;
+      if (!botRunning || botPaused || !botSocket || botSocket.readyState !== WebSocket.OPEN) return;
       const symbol = document.getElementById('bot-market').value;
       const contractType = document.getElementById('bot-contract').value;
       const ticks = Math.max(1, parseInt(document.getElementById('bot-ticks').value || '1', 10));
@@ -1302,105 +1441,162 @@
       botSocket.send(JSON.stringify(req));
     }
 
-    function startBot() {
+    async function startBot() {
       const token = sessionStorage.getItem('deriv_token') || document.getElementById('deriv-token').value.trim();
+      const accountId = sessionStorage.getItem('account_id') || '';
+
       if (!token) {
         alert('Please log in first (or paste a Deriv API token in Copy Trading) before running a bot.');
         return;
       }
+      if (!accountId) {
+        alert('No active account ID found. Please log in and select a Demo or Real account first.');
+        return;
+      }
+
+      if (botRunning) {
+        stopBot('Restarting bot session...');
+      }
 
       botRunning = true;
-      sessionPnL = 0;
+      botPaused = false;
+      pauseBtn.textContent = '❚❚ Pause';
+      resetRunStats();
       inRecovery = false;
       currentStake = Math.max(0.35, parseFloat(document.getElementById('bot-stake').value || '0.35'));
-      updatePnlUi();
 
       runBtn.textContent = '■ Stop';
       runBtn.classList.add('is-running');
       openTab('tab-bot-builder');
-      appendLog(`Starting ${document.getElementById('bot-name').value}...`);
+      appendLog(`Requesting session URL for ${accountId}...`);
 
-      const socket = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
-      botSocket = socket;
+      try {
+        const otpRes = await fetch(
+          `https://api.derivws.com/trading/v1/options/accounts/${encodeURIComponent(accountId)}/otp`,
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          }
+        );
 
-      socket.onopen = () => {
-        socket.send(JSON.stringify({ authorize: token }));
-      };
-
-      socket.onmessage = (event) => {
-        if (!botRunning) return;
-        const data = JSON.parse(event.data);
-
-        if (data.error) {
-          stopBot(`API Error: ${data.error.message}`);
+        const otpPayload = await otpRes.json().catch(() => ({}));
+        if (!otpRes.ok || !otpPayload.data || !otpPayload.data.url) {
+          const errMsg =
+            (otpPayload.errors && otpPayload.errors[0] && otpPayload.errors[0].message) ||
+            otpPayload.error ||
+            `OTP request failed (${otpRes.status})`;
+          stopBot(`Auth/OTP Error: ${errMsg}`);
           return;
         }
 
-        if (data.msg_type === 'authorize') {
-          appendLog(`Authorized as ${data.authorize.loginid} (${Number(data.authorize.balance).toFixed(2)} ${data.authorize.currency}).`);
+        appendLog(`Connecting ${document.getElementById('bot-name').value} on ${accountId}...`);
+        const socket = new WebSocket(otpPayload.data.url);
+        botSocket = socket;
+
+        socket.onopen = () => {
+          if (!botRunning) return;
+          appendLog(`Connected to Options stream for ${accountId}.`);
           requestNextProposal();
-        } else if (data.msg_type === 'proposal' && data.proposal) {
-          socket.send(JSON.stringify({
-            buy: data.proposal.id,
-            price: data.proposal.ask_price
-          }));
-        } else if (data.msg_type === 'buy' && data.buy) {
-          appendLog(`Bought contract #${data.buy.contract_id} for ${Number(data.buy.buy_price).toFixed(2)} USD.`);
-          socket.send(JSON.stringify({
-            proposal_open_contract: 1,
-            contract_id: data.buy.contract_id,
-            subscribe: 1
-          }));
-        } else if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract) {
-          const poc = data.proposal_open_contract;
-          if (!poc.is_sold) return;
+        };
 
-          if (data.subscription && data.subscription.id) {
-            socket.send(JSON.stringify({ forget: data.subscription.id }));
-          }
+        socket.onmessage = (event) => {
+          if (!botRunning) return;
+          const data = JSON.parse(event.data);
 
-          const profit = Number(poc.profit || 0);
-          sessionPnL += profit;
-          updatePnlUi();
-
-          const baseStake = Math.max(0.35, parseFloat(document.getElementById('bot-stake').value || '0.35'));
-          const mult = Math.max(1, parseFloat(document.getElementById('bot-mult').value || '1'));
-          const tp = Math.max(0.01, parseFloat(document.getElementById('bot-tp').value || '100'));
-          const sl = Math.max(0, parseFloat(document.getElementById('bot-sl').value || '0'));
-
-          if (profit >= 0) {
-            inRecovery = false;
-            currentStake = baseStake;
-            appendLog(`WIN #${poc.contract_id}: +${profit.toFixed(2)} USD (Total: ${sessionPnL.toFixed(2)} USD)`, 'win');
-          } else {
-            inRecovery = true;
-            currentStake = Math.max(0.35, currentStake * mult);
-            appendLog(`LOSS #${poc.contract_id}: ${profit.toFixed(2)} USD (Next stake: ${currentStake.toFixed(2)} USD)`, 'loss');
-          }
-
-          if (sessionPnL >= tp) {
-            stopBot(`Take Profit reached (+${sessionPnL.toFixed(2)} USD).`);
-            return;
-          }
-          if (sl > 0 && sessionPnL <= -sl) {
-            stopBot(`Stop Loss reached (${sessionPnL.toFixed(2)} USD).`);
+          if (data.error || (Array.isArray(data.errors) && data.errors.length)) {
+            const msg = data.error?.message || data.errors[0]?.message || 'Stream error';
+            stopBot(`API Error: ${msg}`);
             return;
           }
 
-          const fast = document.getElementById('fast-exec-toggle').checked;
-          setTimeout(requestNextProposal, fast ? 50 : 1200);
-        }
-      };
+          if (data.msg_type === 'proposal' && data.proposal) {
+            if (botPaused) return;
+            socket.send(JSON.stringify({
+              buy: data.proposal.id,
+              price: data.proposal.ask_price
+            }));
+          } else if (data.msg_type === 'buy' && data.buy) {
+            appendLog(`Bought contract #${data.buy.contract_id} for ${Number(data.buy.buy_price).toFixed(2)} USD.`);
+            socket.send(JSON.stringify({
+              proposal_open_contract: 1,
+              contract_id: data.buy.contract_id,
+              subscribe: 1
+            }));
+          } else if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract) {
+            const poc = data.proposal_open_contract;
+            if (!poc.is_sold) return;
 
-      socket.onerror = () => stopBot('WebSocket connection error.');
-      socket.onclose = () => {
-        if (botRunning) stopBot('Connection closed.');
-      };
+            if (data.subscription && data.subscription.id) {
+              socket.send(JSON.stringify({ forget: data.subscription.id }));
+            }
+
+            const profit = Number(poc.profit || 0);
+            recordContractResult({
+              contractId: poc.contract_id,
+              entrySpot: poc.entry_spot_display_value || poc.entry_spot,
+              exitSpot: poc.exit_spot_display_value || poc.exit_spot,
+              buyPrice: poc.buy_price,
+              profit
+            });
+
+            const baseStake = Math.max(0.35, parseFloat(document.getElementById('bot-stake').value || '0.35'));
+            const mult = Math.max(1, parseFloat(document.getElementById('bot-mult').value || '1'));
+            const tp = Math.max(0.01, parseFloat(document.getElementById('bot-tp').value || '100'));
+            const sl = Math.max(0, parseFloat(document.getElementById('bot-sl').value || '0'));
+
+            if (profit >= 0) {
+              inRecovery = false;
+              currentStake = baseStake;
+              appendLog(`WIN #${poc.contract_id}: +${profit.toFixed(2)} USD (Total: ${sessionPnL.toFixed(2)} USD)`, 'win');
+            } else {
+              inRecovery = true;
+              currentStake = Math.max(0.35, currentStake * mult);
+              appendLog(`LOSS #${poc.contract_id}: ${profit.toFixed(2)} USD (Next stake: ${currentStake.toFixed(2)} USD)`, 'loss');
+            }
+
+            if (sessionPnL >= tp) {
+              stopBot(`Take Profit reached (+${sessionPnL.toFixed(2)} USD).`);
+              return;
+            }
+            if (sl > 0 && sessionPnL <= -sl) {
+              stopBot(`Stop Loss reached (${sessionPnL.toFixed(2)} USD).`);
+              return;
+            }
+
+            if (!botPaused) {
+              const fast = document.getElementById('fast-exec-toggle').checked;
+              setTimeout(requestNextProposal, fast ? 50 : 1200);
+            }
+          }
+        };
+
+        socket.onerror = () => stopBot('WebSocket connection error.');
+        socket.onclose = () => {
+          if (botRunning) stopBot('Connection closed.');
+        };
+      } catch (err) {
+        stopBot(`Connection failed: ${err.message || err}`);
+      }
     }
 
     runBtn.addEventListener('click', () => {
       if (botRunning) stopBot();
       else startBot();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (!botRunning) return;
+      botPaused = !botPaused;
+      pauseBtn.textContent = botPaused ? '▶ Resume' : '❚❚ Pause';
+      appendLog(botPaused ? 'Bot paused.' : 'Bot resumed.', 'info');
+      if (!botPaused) requestNextProposal();
+    });
+
+    stopBtn.addEventListener('click', () => {
+      stopBot('Stopped by user.');
     });
 
     const bulkRuns = document.getElementById('bulk-runs');
@@ -1766,6 +1962,7 @@
       const current = accounts.find((a) => a.account_id === selected)
         || accounts.find((a) => a.account_type === 'demo') || accounts[0];
       selected = current ? current.account_id : null;
+      if (selected) sessionStorage.setItem('account_id', selected);
       if (!current) {
         el('account-btn').textContent = 'No accounts ▾';
       } else if (current.account_type === 'real') {
