@@ -1,42 +1,321 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Masiai Golden Hub</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, sans-serif; background: #f4f6f9; color: #0f172a; padding: 20px; }
-    .box { max-width: 900px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 10px; border: 1px solid #e2e8f0; }
-    button { padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer; margin-right: 8px; margin-top: 10px; }
-    .primary { background: #ff444f; color: #fff; border-color: #ff444f; font-weight: bold; }
-    #out { margin-top: 14px; font-weight: bold; }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <h1>Masiai Golden Hub</h1>
-    <p>Page restored. Use the buttons below to test ticks.</p>
-    <button class="primary" type="button" onclick="sampleTicks()">Sample Ticks</button>
-    <button type="button" onclick="clearTicks()">Clear</button>
-    <div id="out">Ticks: 0 | Last Digit: -</div>
-  </div>
-  <script>
-    let ticks = [];
-    function render() {
-      const last = ticks.length ? ticks[ticks.length - 1] : '-';
-      document.getElementById('out').textContent = `Ticks: ${ticks.length} | Last Digit: ${last}`;
+<script>
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.panel');
+
+    function openTab(targetId) {
+      tabButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.target === targetId);
+      });
+      panels.forEach((panel) => {
+        panel.classList.toggle('active', panel.id === targetId);
+      });
     }
-    function sampleTicks() {
-      ticks = [];
-      for (let i = 0; i < 100; i++) ticks.push(Math.floor(Math.random() * 10));
-      render();
+
+    const BOT_PRESETS = {
+      ou_shield: {
+        name: 'Over / Under Shield',
+        market: 'Volatility 10 (1s) Index',
+        contract: 'Digits Over / Under'
+      },
+      under_lite: {
+        name: 'Under Destroyer Lite',
+        market: 'Volatility 25 Index',
+        contract: 'Digits Over / Under'
+      },
+      eo_pulse: {
+        name: 'Even / Odd Pulse',
+        market: 'Volatility 50 Index',
+        contract: 'Even / Odd'
+      },
+      ke_under_shield: {
+        name: 'Masiai KE Under Shield',
+        market: 'Volatility 10 (1s) Index',
+        contract: 'Digits Over / Under'
+      },
+      digit_sniper: {
+        name: 'Digit Flow Sniper',
+        market: 'Volatility 75 Index',
+        contract: 'Matches / Differs'
+      }
+    };
+
+    function loadBotPreset(key) {
+      const preset = BOT_PRESETS[key];
+      if (!preset) return;
+
+      const nameEl = document.getElementById('bot-name');
+      const marketEl = document.getElementById('bot-market');
+      const contractEl = document.getElementById('bot-contract');
+      const statusEl = document.getElementById('builder-status');
+
+      if (nameEl) nameEl.value = preset.name;
+      if (marketEl) marketEl.value = preset.market;
+      if (contractEl) contractEl.value = preset.contract;
+      if (statusEl) {
+        statusEl.textContent = `Active Strategy: ${preset.name} on ${preset.market} (${preset.contract}).`;
+      }
+
+      openTab('tab-bot-builder');
     }
-    function clearTicks() {
-      ticks = [];
-      render();
+
+    const bulkRuns = document.getElementById('bulk-runs');
+    const bulkStake = document.getElementById('bulk-stake');
+    const bulkTicks = document.getElementById('bulk-ticks');
+    const bulkSummary = document.getElementById('bulk-summary');
+
+    function updateBulkSummary() {
+      if (!bulkRuns || !bulkStake || !bulkTicks || !bulkSummary) return;
+      const runs = Math.max(1, parseInt(bulkRuns.value || '1', 10));
+      const stake = Math.max(0.35, parseFloat(bulkStake.value || '0.35'));
+      const ticks = Math.max(1, parseInt(bulkTicks.value || '1', 10));
+      const total = (runs * stake).toFixed(2);
+      bulkSummary.textContent = `Batch Plan: ${runs} contracts x ${stake.toFixed(2)} USD = ${total} USD total exposure (${ticks} ${ticks === 1 ? 'tick' : 'ticks'} each).`;
     }
-    render();
+
+    [bulkRuns, bulkStake, bulkTicks].forEach((el) => {
+      if (el) el.addEventListener('input', updateBulkSummary);
+    });
+
+    const manualStake = document.getElementById('manual-stake');
+    const manualDigit = document.getElementById('manual-digit');
+    const manualPreview = document.getElementById('manual-preview');
+
+    function updateManualPreview() {
+      if (!manualStake || !manualDigit || !manualPreview) return;
+      const stake = Math.max(0.35, parseFloat(manualStake.value || '0.35')).toFixed(2);
+      const digit = Math.min(9, Math.max(0, parseInt(manualDigit.value || '0', 10)));
+      manualPreview.textContent = `Manual Order Ready: Stake ${stake} USD | Target Digit ${digit}.`;
+    }
+
+    [manualStake, manualDigit].forEach((el) => {
+      if (el) el.addEventListener('input', updateManualPreview);
+    });
+
+    const rcBalance = document.getElementById('rc-balance');
+    const rcRiskPct = document.getElementById('rc-risk-pct');
+    const rcMult = document.getElementById('rc-mult');
+    const rcSteps = document.getElementById('rc-steps');
+    const rcSummary = document.getElementById('rc-summary');
+    const rcTableBody = document.getElementById('rc-table-body');
+
+    function updateRiskCalc() {
+      if (!rcBalance || !rcRiskPct || !rcMult || !rcSteps || !rcSummary || !rcTableBody) return;
+      const bal = Math.max(1, parseFloat(rcBalance.value || '100'));
+      const riskPct = Math.min(100, Math.max(1, parseFloat(rcRiskPct.value || '10')));
+      const mult = Math.max(1, parseFloat(rcMult.value || '2.1'));
+      const steps = Math.min(8, Math.max(1, parseInt(rcSteps.value || '4', 10)));
+
+      const maxBudget = bal * (riskPct / 100);
+      let denom = 0;
+      for (let i = 0; i < steps; i++) denom += Math.pow(mult, i);
+      const baseStake = Math.max(0.35, maxBudget / denom);
+
+      let cumulative = 0;
+      rcTableBody.innerHTML = '';
+      for (let step = 1; step <= steps; step++) {
+        const stake = baseStake * Math.pow(mult, step - 1);
+        cumulative += stake;
+        const pctOfBal = ((cumulative / bal) * 100).toFixed(1);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>Step ${step}</td>
+          <td>${stake.toFixed(2)}</td>
+          <td>${cumulative.toFixed(2)}</td>
+          <td>${pctOfBal}%</td>
+        `;
+        rcTableBody.appendChild(tr);
+      }
+      rcSummary.textContent = `Max Risk Budget: ${maxBudget.toFixed(2)} USD (${riskPct}% of ${bal.toFixed(2)} USD) · Suggested Base Stake: ${baseStake.toFixed(2)} USD across ${steps} steps.`;
+    }
+
+    [rcBalance, rcRiskPct, rcMult, rcSteps].forEach((el) => {
+      if (el) el.addEventListener('input', updateRiskCalc);
+    });
+
+    const analysisMarket = document.getElementById('analysis-market');
+    const analysisWindow = document.getElementById('analysis-window');
+    const analysisBarrier = document.getElementById('analysis-barrier');
+    const liveQuotePrice = document.getElementById('live-quote-price');
+    const liveLastDigit = document.getElementById('live-last-digit');
+    const distHeading = document.getElementById('dist-heading');
+    const ticksCounterBadge = document.getElementById('ticks-counter-badge');
+    const dcirclesContainer = document.getElementById('dcircles-container');
+    const ouHeading = document.getElementById('ou-heading');
+    const recentEoStrip = document.getElementById('recent-eo-strip');
+    const recentOuStrip = document.getElementById('recent-ou-strip');
+    const analysisModeLabel = document.getElementById('analysis-mode-label');
+
+    let ticksBuffer = [];
+    let eoStripLimit = 18;
+    let ouStripLimit = 18;
+
+    function getWindowSize() {
+      const raw = parseInt(analysisWindow?.value || '1000', 10);
+      return Math.min(5000, Math.max(50, Number.isNaN(raw) ? 1000 : raw));
+    }
+
+    function getBarrier() {
+      const b = parseInt(analysisBarrier?.value || '5', 10);
+      return Math.min(9, Math.max(0, Number.isNaN(b) ? 5 : b));
+    }
+
+    function extractLastDigit(quote) {
+      const match = String(quote).match(/(\d)$/);
+      return match ? parseInt(match[1], 10) : 0;
+    }
+
+    function toggleStripCount(type) {
+      if (type === 'eo') {
+        eoStripLimit = eoStripLimit === 18 ? 45 : 18;
+      } else {
+        ouStripLimit = ouStripLimit === 18 ? 45 : 18;
+      }
+      renderAnalysis();
+    }
+
+    function classifyRanks(counts) {
+      const entries = counts.map((count, digit) => ({ digit, count }));
+      const asc = [...entries].sort((a, b) => a.count - b.count || a.digit - b.digit);
+      const desc = [...entries].sort((a, b) => b.count - a.count || a.digit - b.digit);
+      return {
+        most: desc[0]?.digit,
+        secondMost: desc[1]?.digit,
+        least: asc[0]?.digit,
+        secondLeast: asc[1]?.digit
+      };
+    }
+
+    function seedSampleTicks() {
+      const count = getWindowSize();
+      let base = 9955.0;
+      const next = [];
+      for (let i = 0; i < count; i++) {
+        const delta = (Math.random() - 0.5) * 2.4;
+        base = Math.max(100, base + delta);
+        const formatted = Number(base.toFixed(2));
+        next.push({
+          quote: formatted,
+          digit: extractLastDigit(formatted.toFixed(2))
+        });
+      }
+      ticksBuffer = next;
+      if (analysisModeLabel && analysisMarket) {
+        analysisModeLabel.textContent = `Simulated Sample · ${analysisMarket.value}`;
+      }
+      renderAnalysis();
+    }
+
+    function renderAnalysis() {
+      if (!dcirclesContainer) return;
+      const windowSize = getWindowSize();
+      const barrier = getBarrier();
+      const total = ticksBuffer.length;
+      const lastTick = total > 0 ? ticksBuffer[total - 1] : null;
+
+      if (distHeading) distHeading.textContent = `Last ${windowSize} ticks digit distribution`;
+      if (ticksCounterBadge) ticksCounterBadge.textContent = `${total}/${windowSize}`;
+      if (ouHeading) ouHeading.textContent = `Over / Under (${barrier})`;
+
+      if (lastTick) {
+        if (liveQuotePrice) liveQuotePrice.textContent = Number(lastTick.quote).toFixed(2);
+        if (liveLastDigit) liveLastDigit.textContent = String(lastTick.digit);
+      } else {
+        if (liveQuotePrice) liveQuotePrice.textContent = '--';
+        if (liveLastDigit) liveLastDigit.textContent = '-';
+      }
+
+      const digitCounts = Array(10).fill(0);
+      let evenCount = 0;
+      let oddCount = 0;
+      let underCount = 0;
+      let equalCount = 0;
+      let overCount = 0;
+
+      for (const item of ticksBuffer) {
+        const d = item.digit;
+        digitCounts[d] += 1;
+        if (d % 2 === 0) evenCount += 1;
+        else oddCount += 1;
+
+        if (d < barrier) underCount += 1;
+        else if (d === barrier) equalCount += 1;
+        else overCount += 1;
+      }
+
+      const ranks = total > 0 ? classifyRanks(digitCounts) : {};
+      dcirclesContainer.innerHTML = '';
+
+      for (let d = 0; d < 10; d++) {
+        const pct = total > 0 ? ((digitCounts[d] / total) * 100).toFixed(1) : '0.0';
+        const wrap = document.createElement('div');
+        wrap.className = 'digit-circle-wrap';
+        if (lastTick && lastTick.digit === d) wrap.classList.add('is-current');
+        if (total > 0) {
+          if (d === ranks.most) wrap.classList.add('is-most');
+          else if (d === ranks.secondMost) wrap.classList.add('is-second-most');
+          else if (d === ranks.least) wrap.classList.add('is-least');
+          else if (d === ranks.secondLeast) wrap.classList.add('is-second-least');
+        }
+        wrap.innerHTML = `
+          <div class="digit-pointer"></div>
+          <div class="digit-circle">
+            <span class="d-num">${d}</span>
+            <span class="d-pct">${pct}%</span>
+          </div>
+        `;
+        dcirclesContainer.appendChild(wrap);
+      }
+
+      const evenPct = total > 0 ? ((evenCount / total) * 100).toFixed(1) : '0.0';
+      const oddPct = total > 0 ? ((oddCount / total) * 100).toFixed(1) : '0.0';
+      document.getElementById('even-count').textContent = String(evenCount);
+      document.getElementById('even-pct').textContent = `(${evenPct}%)`;
+      document.getElementById('even-bar').style.width = `${evenPct}%`;
+
+      document.getElementById('odd-count').textContent = String(oddCount);
+      document.getElementById('odd-pct').textContent = `(${oddPct}%)`;
+      document.getElementById('odd-bar').style.width = `${oddPct}%`;
+
+      const underPct = total > 0 ? ((underCount / total) * 100).toFixed(1) : '0.0';
+      const equalPct = total > 0 ? ((equalCount / total) * 100).toFixed(1) : '0.0';
+      const overPct = total > 0 ? ((overCount / total) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('under-count').textContent = String(underCount);
+      document.getElementById('under-pct').textContent = `(${underPct}%)`;
+      document.getElementById('under-bar').style.width = `${underPct}%`;
+
+      document.getElementById('equal-count').textContent = String(equalCount);
+      document.getElementById('equal-pct').textContent = `(${equalPct}%)`;
+      document.getElementById('equal-bar').style.width = `${equalPct}%`;
+
+      document.getElementById('over-count').textContent = String(overCount);
+      document.getElementById('over-pct').textContent = `(${overPct}%)`;
+      document.getElementById('over-bar').style.width = `${overPct}%`;
+
+      if (recentEoStrip) {
+        recentEoStrip.innerHTML = ticksBuffer.slice(-eoStripLimit).reverse().map((t) => {
+          const isEven = t.digit % 2 === 0;
+          return `<span class="pill-dot ${isEven ? 'pill-green' : 'pill-red'}">${isEven ? 'E' : 'O'}</span>`;
+        }).join('');
+      }
+
+      if (recentOuStrip) {
+        recentOuStrip.innerHTML = ticksBuffer.slice(-ouStripLimit).reverse().map((t) => {
+          if (t.digit < barrier) return `<span class="pill-dot pill-green">U</span>`;
+          if (t.digit > barrier) return `<span class="pill-dot pill-red">O</span>`;
+          return `<span class="pill-dot pill-gray">=</span>`;
+        }).join('');
+      }
+    }
+
+    if (analysisMarket) analysisMarket.addEventListener('change', seedSampleTicks);
+    if (analysisWindow) analysisWindow.addEventListener('change', seedSampleTicks);
+    if (analysisBarrier) analysisBarrier.addEventListener('change', renderAnalysis);
+
+    updateBulkSummary();
+    updateManualPreview();
+    updateRiskCalc();
+    seedSampleTicks();
   </script>
 </body>
 </html>
