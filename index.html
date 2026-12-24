@@ -1,210 +1,42 @@
-function seedSimulatedTicks() {
-      if (isLive) {
-        isLive = false;
-        closeSocket();
-        btnLiveStream.textContent = 'Start Live Stream';
-      }
-      const count = getWindowSize();
-      let base = 9955.0;
-      const next = [];
-      for (let i = 0; i < count; i++) {
-        const delta = (Math.random() - 0.5) * 2.4;
-        base = Math.max(100, base + delta);
-        const formatted = Number(base.toFixed(2));
-        next.push({
-          quote: formatted,
-          digit: extractLastDigit(formatted.toFixed(2))
-        });
-      }
-      ticksBuffer = next;
-      analysisModeLabel.textContent = `Simulated Sample · ${analysisMarket.value}`;
-      renderAnalysis();
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masiai Golden Hub</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f4f6f9; color: #0f172a; padding: 20px; }
+    .box { max-width: 900px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    button { padding: 8px 14px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer; margin-right: 8px; margin-top: 10px; }
+    .primary { background: #ff444f; color: #fff; border-color: #ff444f; font-weight: bold; }
+    #out { margin-top: 14px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Masiai Golden Hub</h1>
+    <p>Page restored. Use the buttons below to test ticks.</p>
+    <button class="primary" type="button" onclick="sampleTicks()">Sample Ticks</button>
+    <button type="button" onclick="clearTicks()">Clear</button>
+    <div id="out">Ticks: 0 | Last Digit: -</div>
+  </div>
+  <script>
+    let ticks = [];
+    function render() {
+      const last = ticks.length ? ticks[ticks.length - 1] : '-';
+      document.getElementById('out').textContent = `Ticks: ${ticks.length} | Last Digit: ${last}`;
     }
-
-    function clearAnalysisTicks() {
-      ticksBuffer = [];
-      analysisModeLabel.textContent = `${isLive ? 'Live Stream' : 'Idle'} · ${analysisMarket.value}`;
-      renderAnalysis();
+    function sampleTicks() {
+      ticks = [];
+      for (let i = 0; i < 100; i++) ticks.push(Math.floor(Math.random() * 10));
+      render();
     }
-
-    function toggleStripCount(type) {
-      if (type === 'eo') {
-        eoStripLimit = eoStripLimit === 18 ? 45 : 18;
-      } else {
-        ouStripLimit = ouStripLimit === 18 ? 45 : 18;
-      }
-      renderAnalysis();
+    function clearTicks() {
+      ticks = [];
+      render();
     }
-
-    function classifyRanks(counts) {
-      const entries = counts.map((count, digit) => ({ digit, count }));
-      const asc = [...entries].sort((a, b) => a.count - b.count || a.digit - b.digit);
-      const desc = [...entries].sort((a, b) => b.count - a.count || a.digit - b.digit);
-      return {
-        most: desc[0]?.digit,
-        secondMost: desc[1]?.digit,
-        least: asc[0]?.digit,
-        secondLeast: asc[1]?.digit
-      };
-    }
-
-    function renderAnalysis() {
-      const windowSize = getWindowSize();
-      const barrier = getBarrier();
-      const total = ticksBuffer.length;
-      const lastTick = total > 0 ? ticksBuffer[total - 1] : null;
-
-      distHeading.textContent = `Last ${windowSize} ticks digit distribution`;
-      ticksCounterBadge.textContent = `${total}/${windowSize}`;
-      ouHeading.textContent = `Over / Under (${barrier})`;
-
-      if (lastTick) {
-        liveQuotePrice.textContent = Number(lastTick.quote).toFixed(2);
-        liveLastDigit.textContent = String(lastTick.digit);
-      } else {
-        liveQuotePrice.textContent = '--';
-        liveLastDigit.textContent = '-';
-      }
-
-      const digitCounts = Array(10).fill(0);
-      let evenCount = 0;
-      let oddCount = 0;
-      let underCount = 0;
-      let equalCount = 0;
-      let overCount = 0;
-
-      for (const item of ticksBuffer) {
-        const d = item.digit;
-        digitCounts[d] += 1;
-        if (d % 2 === 0) evenCount += 1;
-        else oddCount += 1;
-
-        if (d < barrier) underCount += 1;
-        else if (d === barrier) equalCount += 1;
-        else overCount += 1;
-      }
-
-      const ranks = total > 0 ? classifyRanks(digitCounts) : {};
-      dcirclesContainer.innerHTML = '';
-
-      for (let d = 0; d < 10; d++) {
-        const pct = total > 0 ? ((digitCounts[d] / total) * 100).toFixed(1) : '0.0';
-        const wrap = document.createElement('div');
-        wrap.className = 'digit-circle-wrap';
-        if (lastTick && lastTick.digit === d) wrap.classList.add('is-current');
-        if (total > 0) {
-          if (d === ranks.most) wrap.classList.add('is-most');
-          else if (d === ranks.secondMost) wrap.classList.add('is-second-most');
-          else if (d === ranks.least) wrap.classList.add('is-least');
-          else if (d === ranks.secondLeast) wrap.classList.add('is-second-least');
-        }
-        wrap.innerHTML = `
-          <div class="digit-pointer"></div>
-          <div class="digit-circle">
-            <span class="d-num">${d}</span>
-            <span class="d-pct">${pct}%</span>
-          </div>
-        `;
-        dcirclesContainer.appendChild(wrap);
-      }
-
-      const evenPct = total > 0 ? ((evenCount / total) * 100).toFixed(1) : '0.0';
-      const oddPct = total > 0 ? ((oddCount / total) * 100).toFixed(1) : '0.0';
-      document.getElementById('even-count').textContent = String(evenCount);
-      document.getElementById('even-pct').textContent = `(${evenPct}%)`;
-      document.getElementById('even-bar').style.width = `${evenPct}%`;
-
-      document.getElementById('odd-count').textContent = String(oddCount);
-      document.getElementById('odd-pct').textContent = `(${oddPct}%)`;
-      document.getElementById('odd-bar').style.width = `${oddPct}%`;
-
-      const underPct = total > 0 ? ((underCount / total) * 100).toFixed(1) : '0.0';
-      const equalPct = total > 0 ? ((equalCount / total) * 100).toFixed(1) : '0.0';
-      const overPct = total > 0 ? ((overCount / total) * 100).toFixed(1) : '0.0';
-
-      document.getElementById('under-count').textContent = String(underCount);
-      document.getElementById('under-pct').textContent = `(${underPct}%)`;
-      document.getElementById('under-bar').style.width = `${underPct}%`;
-
-      document.getElementById('equal-count').textContent = String(equalCount);
-      document.getElementById('equal-pct').textContent = `(${equalPct}%)`;
-      document.getElementById('equal-bar').style.width = `${equalPct}%`;
-
-      document.getElementById('over-count').textContent = String(overCount);
-      document.getElementById('over-pct').textContent = `(${overPct}%)`;
-      document.getElementById('over-bar').style.width = `${overPct}%`;
-
-      recentEoStrip.innerHTML = ticksBuffer.slice(-eoStripLimit).reverse().map((t) => {
-        const isEven = t.digit % 2 === 0;
-        return `<span class="pill-dot ${isEven ? 'pill-green' : 'pill-red'}">${isEven ? 'E' : 'O'}</span>`;
-      }).join('');
-
-      recentOuStrip.innerHTML = ticksBuffer.slice(-ouStripLimit).reverse().map((t) => {
-        if (t.digit < barrier) return `<span class="pill-dot pill-green">U</span>`;
-        if (t.digit > barrier) return `<span class="pill-dot pill-red">O</span>`;
-        return `<span class="pill-dot pill-gray">=</span>`;
-      }).join('');
-    }
-
-    analysisMarket.addEventListener('change', () => {
-      ticksBuffer = [];
-      renderAnalysis();
-      if (isLive) {
-        analysisModeLabel.textContent = `Connecting · ${analysisMarket.value}...`;
-        subscribeToSelectedMarket();
-      } else {
-        analysisModeLabel.textContent = `Idle · ${analysisMarket.value}`;
-      }
-    });
-
-    analysisWindow.addEventListener('input', () => {
-      trimBufferToWindow();
-      renderAnalysis();
-      if (isLive) subscribeToSelectedMarket();
-    });
-
-    analysisBarrier.addEventListener('change', renderAnalysis);
-
-    const rcBalance = document.getElementById('rc-balance');
-    const rcRiskPct = document.getElementById('rc-risk-pct');
-    const rcMult = document.getElementById('rc-mult');
-    const rcSteps = document.getElementById('rc-steps');
-    const rcSummary = document.getElementById('rc-summary');
-    const rcTableBody = document.getElementById('rc-table-body');
-
-    function updateRiskCalc() {
-      const bal = Math.max(1, parseFloat(rcBalance.value || '100'));
-      const riskPct = Math.min(100, Math.max(1, parseFloat(rcRiskPct.value || '10')));
-      const mult = Math.max(1, parseFloat(rcMult.value || '2.1'));
-      const steps = Math.min(8, Math.max(1, parseInt(rcSteps.value || '4', 10)));
-
-      const maxBudget = bal * (riskPct / 100);
-      let denom = 0;
-      for (let i = 0; i < steps; i++) denom += Math.pow(mult, i);
-      const baseStake = Math.max(0.35, maxBudget / denom);
-
-      let cumulative = 0;
-      rcTableBody.innerHTML = '';
-      for (let step = 1; step <= steps; step++) {
-        const stake = baseStake * Math.pow(mult, step - 1);
-        cumulative += stake;
-        const pctOfBal = ((cumulative / bal) * 100).toFixed(1);
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>Step ${step}</td>
-          <td>${stake.toFixed(2)}</td>
-          <td>${cumulative.toFixed(2)}</td>
-          <td>${pctOfBal}%</td>
-        `;
-        rcTableBody.appendChild(tr);
-      }
-      rcSummary.textContent = `Max Risk Budget: ${maxBudget.toFixed(2)} USD (${riskPct}% of ${bal.toFixed(2)} USD) · Suggested Base Stake: ${baseStake.toFixed(2)} USD across ${steps} steps.`;
-    }
-
-    [rcBalance, rcRiskPct, rcMult, rcSteps].forEach((el) => el.addEventListener('input', updateRiskCalc));
-
-    seedSimulatedTicks();
-    updateRiskCalc();
+    render();
   </script>
 </body>
 </html>
