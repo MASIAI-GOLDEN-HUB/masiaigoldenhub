@@ -611,7 +611,7 @@
             <div>
               <span class="tag">READY</span>
               <h3>Free Bots Library</h3>
-              <p>Access free Over/Under and recovery strategies ready to load or download.</p>
+              <p>Access 6 built-in Over/Under, Even/Odd, and recovery strategies ready to load directly into Bot Builder.</p>
             </div>
             <button class="btn btn-secondary" onclick="openTab('tab-free-bots')">Open Free Bots</button>
           </div>
@@ -642,12 +642,15 @@
         <div class="form-grid">
           <div>
             <label for="bot-name">Bot Name</label>
-            <input id="bot-name" type="text" value="Masiai Flexi Over/Under Bot" />
+            <input id="bot-name" type="text" value="Masiai Flexi Over/Under" />
           </div>
           <div>
             <label for="bot-market">Volatility Market</label>
             <select id="bot-market">
               <option>Volatility 10 (1s) Index</option>
+              <option>Volatility 25 (1s) Index</option>
+              <option>Volatility 75 (1s) Index</option>
+              <option>Volatility 100 (1s) Index</option>
               <option>Volatility 25 Index</option>
               <option>Volatility 50 Index</option>
               <option>Volatility 75 Index</option>
@@ -664,38 +667,62 @@
             </select>
           </div>
         </div>
-        <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under Bot on Volatility 10 (1s) Index (Digits Over / Under).</div>
+        <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under on Volatility 75 (1s) Index (Digits Over / Under).</div>
       </div>
     </section>
 
     <section id="tab-free-bots" class="panel">
       <div class="card">
         <h2>Free Bots</h2>
-        <p>Select a free strategy below to load it into your workspace or download its starter XML template.</p>
+        <p>Select any of the 6 preset strategies below to load its settings directly into Bot Builder (in-app only, no file downloads).</p>
         <div class="grid-3">
           <div class="bot-card">
             <div>
-              <span class="tag">FREE XML</span>
-              <h3>Over / Under Shield</h3>
-              <p>Designed for controlled digit over/under entries with structured step recovery.</p>
+              <span class="tag">PRESET</span>
+              <h3>Masiai Flexi Over/Under</h3>
+              <p>1HZ75V Over/Under (entry 7, recovery 6, stake 5, mult 2x, TP 100, SL 1000).</p>
             </div>
-            <button class="btn btn-primary" onclick="downloadStarterXml('Over_Under_Shield')">Download XML</button>
+            <button class="btn btn-primary" type="button" onclick="loadBotPreset('flexi_ou')">Load in Builder</button>
           </div>
           <div class="bot-card">
             <div>
-              <span class="tag">FREE XML</span>
-              <h3>Under Destroyer Lite</h3>
-              <p>Targets lower-digit clusters with configurable stake and stop-loss limits.</p>
+              <span class="tag">PRESET</span>
+              <h3>Masiai Apex</h3>
+              <p>1HZ100V Digit Over preset (stake 0.5, martingale 1.76x, TP 1, SL 100).</p>
             </div>
-            <button class="btn btn-primary" onclick="downloadStarterXml('Under_Destroyer_Lite')">Download XML</button>
+            <button class="btn btn-primary" type="button" onclick="loadBotPreset('masiai_apex')">Load in Builder</button>
           </div>
           <div class="bot-card">
             <div>
-              <span class="tag">FREE XML</span>
-              <h3>Even / Odd Pulse</h3>
-              <p>Tracks parity shifts across synthetic indices with disciplined take-profit rules.</p>
+              <span class="tag">PRESET</span>
+              <h3>2025 Alpha Version 2025</h3>
+              <p>R_100 Digit Over preset (stake 50, target 500, loss 1000, prediction 5).</p>
             </div>
-            <button class="btn btn-primary" onclick="downloadStarterXml('Even_Odd_Pulse')">Download XML</button>
+            <button class="btn btn-primary" type="button" onclick="loadBotPreset('alpha_2025')">Load in Builder</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">PRESET</span>
+              <h3>Updated Version Of Candle Mine</h3>
+              <p>R_100 Digit Even preset (stake 0.35, target 0.02, loss 1000, 1 tick).</p>
+            </div>
+            <button class="btn btn-primary" type="button" onclick="loadBotPreset('candle_mine_v2')">Load in Builder</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">PRESET</span>
+              <h3>Updated Expert Wager Version 3</h3>
+              <p>1HZ10V Even/Odd preset (stake 10, martingale 2x, TP 50, max level 4).</p>
+            </div>
+            <button class="btn btn-primary" type="button" onclick="loadBotPreset('expert_wager_v3')">Load in Builder</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">PRESET</span>
+              <h3>Dp Entry point Bot V1</h3>
+              <p>1HZ25V Digit Over preset (entry digit 7, prediction 2, stake 5, TP 100, SL 100).</p>
+            </div>
+            <button class="btn btn-primary" type="button" onclick="loadBotPreset('dp_entry_v1')">Load in Builder</button>
           </div>
         </div>
       </div>
@@ -972,15 +999,112 @@
       btn.addEventListener('click', () => openTab(btn.dataset.target));
     });
 
-    function downloadStarterXml(name) {
-      const xmlContent = `<?xml version="1.0" encoding="UTF-8"?>\n<xml xmlns="https://developers.google.com/blockly/xml">\n  <!-- Starter template for ${name} -->\n</xml>`;
-      const blob = new Blob([xmlContent], { type: 'application/xml' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${name}.xml`;
-      a.click();
-      URL.revokeObjectURL(url);
+    const BOT_PRESETS = {
+      flexi_ou: {
+        name: 'Masiai Flexi Over/Under',
+        market: 'Volatility 75 (1s) Index',
+        contract: 'Digits Over / Under',
+        symbol: '1HZ75V',
+        strategy: 1,
+        initialPrediction: 7,
+        recoveryPrediction: 6,
+        stake: 5,
+        multiplier: 2,
+        ticks: 1,
+        takeProfit: 100,
+        stopLoss: 1000
+      },
+      masiai_apex: {
+        name: 'Masiai Apex',
+        market: 'Volatility 100 (1s) Index',
+        contract: 'Digits Over / Under',
+        symbol: '1HZ100V',
+        strategy: 2,
+        initialPrediction: 1,
+        recoveryPrediction: 1,
+        stake: 0.5,
+        multiplier: 1.76,
+        ticks: 1,
+        takeProfit: 1,
+        stopLoss: 100
+      },
+      alpha_2025: {
+        name: '2025 Alpha Version 2025',
+        market: 'Volatility 100 Index',
+        contract: 'Digits Over / Under',
+        symbol: 'R_100',
+        strategy: 2,
+        initialPrediction: 5,
+        recoveryPrediction: 5,
+        stake: 50,
+        multiplier: 1,
+        ticks: 1,
+        takeProfit: 500,
+        stopLoss: 1000
+      },
+      candle_mine_v2: {
+        name: 'Updated Version Of Candle Mine',
+        market: 'Volatility 100 Index',
+        contract: 'Even / Odd',
+        symbol: 'R_100',
+        strategy: 1,
+        initialPrediction: 0,
+        recoveryPrediction: 0,
+        stake: 0.35,
+        multiplier: 1,
+        ticks: 1,
+        takeProfit: 0.02,
+        stopLoss: 1000
+      },
+      expert_wager_v3: {
+        name: 'Updated Expert Wager Version 3',
+        market: 'Volatility 10 (1s) Index',
+        contract: 'Even / Odd',
+        symbol: '1HZ10V',
+        strategy: 1,
+        initialPrediction: 0,
+        recoveryPrediction: 0,
+        stake: 10,
+        multiplier: 2,
+        maxLevel: 4,
+        ticks: 1,
+        takeProfit: 50,
+        stopLoss: 0
+      },
+      dp_entry_v1: {
+        name: 'Dp Entry point Bot V1',
+        market: 'Volatility 25 (1s) Index',
+        contract: 'Digits Over / Under',
+        symbol: '1HZ25V',
+        strategy: 2,
+        entryPoint: 7,
+        initialPrediction: 2,
+        recoveryPrediction: 2,
+        stake: 5,
+        multiplier: 0.7,
+        ticks: 1,
+        takeProfit: 100,
+        stopLoss: 100
+      }
+    };
+
+    function loadBotPreset(key) {
+      const preset = BOT_PRESETS[key];
+      if (!preset) return;
+
+      const nameEl = document.getElementById('bot-name');
+      const marketEl = document.getElementById('bot-market');
+      const contractEl = document.getElementById('bot-contract');
+      const statusEl = document.getElementById('builder-status');
+
+      if (nameEl) nameEl.value = preset.name;
+      if (marketEl) marketEl.value = preset.market;
+      if (contractEl) contractEl.value = preset.contract;
+      if (statusEl) {
+        statusEl.textContent = `Active Strategy: ${preset.name} on ${preset.market} (${preset.contract}) — Stake: ${preset.stake} USD, Multiplier: ${preset.multiplier}x, TP: ${preset.takeProfit}, SL: ${preset.stopLoss}.`;
+      }
+
+      openTab('tab-bot-builder');
     }
 
     const bulkRuns = document.getElementById('bulk-runs');
@@ -1194,7 +1318,6 @@
         }
 
         if (data.history && Array.isArray(data.history.prices)) {
-          // Keep trailing zeros: pad every price to the market's decimal places
           decimals = data.pip_size ?? Math.max(0, ...data.history.prices.map((p) => (String(p).split('.')[1] || '').length));
           const prices = data.history.prices.map((p) => Number(p).toFixed(decimals));
           tickDigits = prices.map(extractLastDigit).slice(-5000);
@@ -1237,7 +1360,6 @@
       connectMarketStream();
     });
 
-    // Live stream starts automatically when the page opens
     renderAnalysis();
     connectMarketStream();
 
@@ -1276,7 +1398,7 @@
     [rcBalance, rcRiskPct, rcMult, rcSteps].forEach((el) => el.addEventListener('input', updateRiskCalc));
     updateRiskCalc();
   </script>
-<style>
+  <style>
     #account-bar { position: relative; }
     #account-bar [hidden] { display: none !important; }
     #account-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 1000; width: min(300px, 88vw); display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
@@ -1292,7 +1414,6 @@
     const SERVER = 'https://masiai-login.mosesmark984.workers.dev';
     const el = (id) => document.getElementById(id);
     const tabs = document.querySelectorAll('#account-menu [data-type]');
-    // US flag, drawn so that it also shows on Windows
     function flag() {
       const img = document.createElement('img');
       img.alt = 'US';
@@ -1432,7 +1553,7 @@
     start().catch((err) => alert(err.message));
   })();
   </script>
-<style>
+  <style>
     #tools { position: relative; display: flex; gap: 8px; }
     .tool-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 1000; width: min(260px, 85vw); display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
     .tool-menu[hidden] { display: none; }
@@ -1447,7 +1568,7 @@
     });
   })();
   </script>
-<style>
+  <style>
     html[data-theme="dark"] { color-scheme: dark; --bg: #0b0f14; --surface: #141a22; --surface-alt: #1b232e; --text: #e8edf4; --muted: #a3b1c2; --border: #2c3746; --ok: #4ade80; --ok-bg: #12351f; }
     html[data-theme="dark"] body { background: var(--bg); color: var(--text); }
     html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] .digit-circle, html[data-theme="dark"] .stat-card { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
