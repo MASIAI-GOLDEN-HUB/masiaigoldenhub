@@ -862,71 +862,58 @@ html {
 }
 
 /* Real account green styling, USA flag badge & Demo reset button */
-.acc-info,
-.account-switcher,
-[class*='account-switcher'],
-[class*='acc-info'] {
-    &__balance,
-    &__button,
-    [class*='balance'] {
-        @media (max-width: 768px) {
-            border-radius: 999px;
-            padding: 0.45rem 0.9rem;
-            font-size: 1.35rem;
-            line-height: 1.2;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-    }
-
-    .is-real,
-    .real-account,
-    [data-is-virtual='false'],
-    [data-account-type='real'] {
-        color: #16a34a !important;
-        font-weight: 600;
-    }
-
-    .usa-flag,
-    .flag-us,
-    [class*='flag-usd'] {
+.acc-info__balance,
+.acc-info__button,
+.account-switcher__balance,
+.account-switcher__button {
+    @media (max-width: 768px) {
+        border-radius: 999px;
+        padding: 0.45rem 0.9rem;
+        font-size: 1.35rem;
+        line-height: 1.2;
         display: inline-flex;
         align-items: center;
-        justify-content: center;
-        width: 1.8rem;
-        height: 1.8rem;
-        border-radius: 50%;
-        overflow: hidden;
-        flex-shrink: 0;
-
-        svg,
-        img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-        }
-    }
-
-    .demo-reset-btn,
-    [class*='reset-balance'] {
-        color: #16a34a;
-        font-weight: 600;
-        cursor: pointer;
+        gap: 0.5rem;
     }
 }
 
+.is-real,
+.real-account,
+[data-is-virtual='false'],
+[data-account-type='real'] {
+    color: #16a34a !important;
+    font-weight: 600;
+}
+
+.usa-flag,
+.flag-us {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+
+    svg,
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+}
+
+.demo-reset-btn {
+    color: #16a34a;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 @media (max-width: 768px) {
-    .dashboard,
-    [class*='dashboard'] {
+    .dashboard {
         max-width: 100%;
         overflow-x: hidden;
-
-        [class*='grid'],
-        [class*='cards'] {
-            grid-template-columns: 1fr;
-            gap: 1rem;
-        }
     }
 }
