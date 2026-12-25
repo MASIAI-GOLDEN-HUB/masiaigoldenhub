@@ -638,53 +638,15 @@
     <section id="tab-bot-builder" class="panel">
       <div class="card">
         <h2>Bot Builder</h2>
-        <p>Configure your strategy parameters, market index, contract type, and XML bot workflow.</p>
-        <div class="form-grid">
-          <div>
-            <label for="bot-name">Bot Name</label>
-            <input id="bot-name" type="text" value="Masiai Flexi Over/Under Bot" />
-          </div>
-          <div>
-            <label for="bot-market">Volatility Market</label>
-            <select id="bot-market">
-              <option>Volatility 10 (1s) Index</option>
-              <option>Volatility 15 (1s) Index</option>
-              <option>Volatility 25 (1s) Index</option>
-              <option>Volatility 30 (1s) Index</option>
-              <option>Volatility 50 (1s) Index</option>
-              <option>Volatility 75 (1s) Index</option>
-              <option>Volatility 90 (1s) Index</option>
-              <option>Volatility 100 (1s) Index</option>
-              <option>Volatility 10 Index</option>
-              <option>Volatility 25 Index</option>
-              <option>Volatility 50 Index</option>
-              <option>Volatility 75 Index</option>
-              <option>Volatility 100 Index</option>
-              <option>Jump 10 Index</option>
-              <option>Jump 25 Index</option>
-              <option>Jump 50 Index</option>
-              <option>Jump 75 Index</option>
-              <option>Jump 100 Index</option>
-            </select>
-          </div>
-          <div>
-            <label for="bot-contract">Contract Type</label>
-            <select id="bot-contract">
-              <option>Digits Over / Under</option>
-              <option>Matches / Differs</option>
-              <option>Even / Odd</option>
-              <option>Rise / Fall</option>
-            </select>
-          </div>
-        </div>
-        <div class="status-note" id="builder-status">Active Strategy: Masiai Flexi Over/Under Bot on Volatility 10 (1s) Index (Digits Over / Under).</div>
+        <p><a class="btn btn-primary" href="https://bot.masiaigoldenhub.site" target="_blank" rel="noopener">Log in / open full screen</a></p>
+        <iframe src="https://bot.masiaigoldenhub.site" title="Masiai block bot builder" loading="lazy" allow="clipboard-read; clipboard-write; fullscreen" style="width:100%;height:80vh;min-height:560px;border:0;border-radius:8px;background:#fff"></iframe>
       </div>
     </section>
 
     <section id="tab-free-bots" class="panel">
       <div class="card">
         <h2>Free Bots</h2>
-        <p>Tap Load Bot to fill the Bot Builder settings. Loading a bot does not place any trades.</p>
+        <p>Tap Load Bot to open the block editor, then choose Local and pick the .xml file. Opening it does not place any trades.</p>
         <div class="grid-3">
           <div class="bot-card">
             <div>
@@ -1001,20 +963,7 @@
       btn.addEventListener('click', () => openTab(btn.dataset.target));
     });
 
-    function updateBuilderStatus() {
-      const value = (id) => document.getElementById(id).value;
-      document.getElementById('builder-status').textContent = `Active Strategy: ${value('bot-name')} on ${value('bot-market')} (${value('bot-contract')}).`;
-    }
-    ['bot-name', 'bot-market', 'bot-contract'].forEach((id) => document.getElementById(id).addEventListener('input', updateBuilderStatus));
-
-    function loadBot(name, contract, market, details) {
-      const fields = { 'bot-name': name, 'bot-market': market, 'bot-contract': contract };
-      Object.entries(fields).forEach(([id, value]) => {
-        const field = document.getElementById(id);
-        field.value = value;
-      });
-      updateBuilderStatus();
-      document.getElementById('builder-status').textContent += ` ${details}.`;
+    function loadBot() {
       openTab('tab-bot-builder');
     }
 
