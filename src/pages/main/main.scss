@@ -969,7 +969,8 @@ html {
     cursor: pointer;
 }
 
-/* Demo mode: circular 'D' badge instead of USA flag */
+/* Demo mode (.acc-info--is-virtual): circular 'D' badge instead of USA flag */
+.acc-info--is-virtual,
 .acc-info--demo,
 .is-demo,
 .demo-account,
@@ -988,7 +989,7 @@ body[data-account-type='demo'] {
         justify-content: center;
         width: 2rem;
         height: 2rem;
-        margin-inline-end: 0.6rem;
+        margin-inline-end: 0;
         border-radius: 50%;
         background: transparent;
         background-image: none;
@@ -1000,12 +1001,10 @@ body[data-account-type='demo'] {
         box-shadow: none;
     }
 
-    .usa-flag svg,
-    .usa-flag img,
-    .flag-us svg,
-    .flag-us img,
-    .acc-info__usa-flag svg,
-    .acc-info__usa-flag img {
+    .usa-flag,
+    .flag-us,
+    .acc-info__usa-flag,
+    .account-switcher__usa-flag {
         display: none;
     }
 }
