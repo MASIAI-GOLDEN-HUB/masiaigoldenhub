@@ -648,10 +648,23 @@
             <label for="bot-market">Volatility Market</label>
             <select id="bot-market">
               <option>Volatility 10 (1s) Index</option>
+              <option>Volatility 15 (1s) Index</option>
+              <option>Volatility 25 (1s) Index</option>
+              <option>Volatility 30 (1s) Index</option>
+              <option>Volatility 50 (1s) Index</option>
+              <option>Volatility 75 (1s) Index</option>
+              <option>Volatility 90 (1s) Index</option>
+              <option>Volatility 100 (1s) Index</option>
+              <option>Volatility 10 Index</option>
               <option>Volatility 25 Index</option>
               <option>Volatility 50 Index</option>
               <option>Volatility 75 Index</option>
               <option>Volatility 100 Index</option>
+              <option>Jump 10 Index</option>
+              <option>Jump 25 Index</option>
+              <option>Jump 50 Index</option>
+              <option>Jump 75 Index</option>
+              <option>Jump 100 Index</option>
             </select>
           </div>
           <div>
@@ -671,31 +684,47 @@
     <section id="tab-free-bots" class="panel">
       <div class="card">
         <h2>Free Bots</h2>
-        <p>Select a free strategy below to load it into your workspace or download its starter XML template.</p>
+        <p>Tap Load Bot to fill the Bot Builder settings. Loading a bot does not place any trades.</p>
         <div class="grid-3">
           <div class="bot-card">
             <div>
-              <span class="tag">FREE XML</span>
-              <h3>Over / Under Shield</h3>
-              <p>Designed for controlled digit over/under entries with structured step recovery.</p>
+              <span class="tag">FREE</span>
+              <h3>Masiai Flexi Over/Under</h3>
+              <p>Volatility 75 (1s) Index · Digits Over / Under<br>Stake 5 · Martingale ×2 · Take profit 100 · Stop loss 1000</p>
             </div>
-            <button class="btn btn-primary" onclick="downloadStarterXml('Over_Under_Shield')">Download XML</button>
+            <button class="btn btn-primary" onclick="loadBot('Masiai Flexi Over/Under', 'Digits Over / Under', 'Volatility 75 (1s) Index', 'Stake 5 · Martingale ×2 · Take profit 100 · Stop loss 1000')">Load Bot</button>
           </div>
           <div class="bot-card">
             <div>
-              <span class="tag">FREE XML</span>
-              <h3>Under Destroyer Lite</h3>
-              <p>Targets lower-digit clusters with configurable stake and stop-loss limits.</p>
+              <span class="tag">FREE</span>
+              <h3>Masiai Apex</h3>
+              <p>Volatility 100 (1s) Index · Digits Over / Under<br>Stake 0.5 · Martingale ×1.76 · Take profit 1 · Stop loss 100</p>
             </div>
-            <button class="btn btn-primary" onclick="downloadStarterXml('Under_Destroyer_Lite')">Download XML</button>
+            <button class="btn btn-primary" onclick="loadBot('Masiai Apex', 'Digits Over / Under', 'Volatility 100 (1s) Index', 'Stake 0.5 · Martingale ×1.76 · Take profit 1 · Stop loss 100')">Load Bot</button>
           </div>
           <div class="bot-card">
             <div>
-              <span class="tag">FREE XML</span>
-              <h3>Even / Odd Pulse</h3>
-              <p>Tracks parity shifts across synthetic indices with disciplined take-profit rules.</p>
+              <span class="tag">FREE</span>
+              <h3>Alpha Version 2025</h3>
+              <p>Volatility 100 Index · Digits Over / Under<br>Over · Stake 50 · Target profit 500 · Loss limit 1000</p>
             </div>
-            <button class="btn btn-primary" onclick="downloadStarterXml('Even_Odd_Pulse')">Download XML</button>
+            <button class="btn btn-primary" onclick="loadBot('Alpha Version 2025', 'Digits Over / Under', 'Volatility 100 Index', 'Over · Stake 50 · Target profit 500 · Loss limit 1000')">Load Bot</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">FREE</span>
+              <h3>Candle Mine (Updated)</h3>
+              <p>Volatility 100 Index · Even / Odd<br>Even · Stake 0.35 · Target profit 0.02 · Loss limit 1000</p>
+            </div>
+            <button class="btn btn-primary" onclick="loadBot('Candle Mine (Updated)', 'Even / Odd', 'Volatility 100 Index', 'Even · Stake 0.35 · Target profit 0.02 · Loss limit 1000')">Load Bot</button>
+          </div>
+          <div class="bot-card">
+            <div>
+              <span class="tag">FREE</span>
+              <h3>Expert Wager V3</h3>
+              <p>Volatility 10 (1s) Index · Even / Odd<br>Stake 10 · Martingale ×2 · Take profit 50</p>
+            </div>
+            <button class="btn btn-primary" onclick="loadBot('Expert Wager V3', 'Even / Odd', 'Volatility 10 (1s) Index', 'Stake 10 · Martingale ×2 · Take profit 50')">Load Bot</button>
           </div>
         </div>
       </div>
@@ -972,15 +1001,21 @@
       btn.addEventListener('click', () => openTab(btn.dataset.target));
     });
 
-    function downloadStarterXml(name) {
-      const xmlContent = `<?xml version="1.0" encoding="UTF-8"?>\n<xml xmlns="https://developers.google.com/blockly/xml">\n  <!-- Starter template for ${name} -->\n</xml>`;
-      const blob = new Blob([xmlContent], { type: 'application/xml' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${name}.xml`;
-      a.click();
-      URL.revokeObjectURL(url);
+    function updateBuilderStatus() {
+      const value = (id) => document.getElementById(id).value;
+      document.getElementById('builder-status').textContent = `Active Strategy: ${value('bot-name')} on ${value('bot-market')} (${value('bot-contract')}).`;
+    }
+    ['bot-name', 'bot-market', 'bot-contract'].forEach((id) => document.getElementById(id).addEventListener('input', updateBuilderStatus));
+
+    function loadBot(name, contract, market, details) {
+      const fields = { 'bot-name': name, 'bot-market': market, 'bot-contract': contract };
+      Object.entries(fields).forEach(([id, value]) => {
+        const field = document.getElementById(id);
+        field.value = value;
+      });
+      updateBuilderStatus();
+      document.getElementById('builder-status').textContent += ` ${details}.`;
+      openTab('tab-bot-builder');
     }
 
     const bulkRuns = document.getElementById('bulk-runs');
