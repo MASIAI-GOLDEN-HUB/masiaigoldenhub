@@ -861,7 +861,17 @@ html {
     }
 }
 
-/* Real account green styling, full-color USA flag badge & Demo reset button */
+/* Push account balance block to the right side + real account styling */
+.acc-info,
+.acc-info__content,
+.acc-info__balance-section {
+    margin-inline-start: auto !important;
+    margin-left: auto !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
 .acc-info__balance,
 .acc-info__button,
 .account-switcher__balance,
@@ -878,8 +888,6 @@ html {
 }
 
 .acc-info__balance-section {
-    display: inline-flex;
-    align-items: center;
     gap: 0.6rem;
 
     &::before {
