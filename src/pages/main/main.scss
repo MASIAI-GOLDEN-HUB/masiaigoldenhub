@@ -800,7 +800,7 @@
     }
 }
 
-/* Default ~77.5% scale (between 75% and 80%) + keep tabs & Run button visible */
+/* Default ~77.5% scale + visible Run bar + clickable tabs + mobile card layout */
 html {
     font-size: 7.75px !important;
 
@@ -812,19 +812,43 @@ html {
 .main {
     overflow: visible !important;
 
+    @media (max-width: 768px) {
+        height: auto;
+        min-height: calc(100vh - 5.6rem);
+        padding: 0 0.8rem 6.4rem;
+    }
+
     &__container {
         overflow: visible !important;
+        min-width: 0;
+        max-width: 100%;
 
         .dc-tabs__list {
             position: relative;
             z-index: 10;
             padding-right: 2rem;
+
+            @media (max-width: 768px) {
+                gap: 0.4rem;
+                padding: 0.4rem 0.8rem 0;
+                scrollbar-width: none;
+
+                &::-webkit-scrollbar {
+                    display: none;
+                }
+            }
         }
 
         .dc-tabs__item {
             position: relative;
             z-index: 11;
             pointer-events: auto !important;
+
+            @media (max-width: 768px) {
+                height: 3.8rem;
+                padding: 0 1.1rem;
+                font-size: 1.35rem;
+            }
         }
     }
 
@@ -834,5 +858,75 @@ html {
         opacity: 1 !important;
         z-index: 20 !important;
         pointer-events: auto !important;
+    }
+}
+
+/* Real account green styling, USA flag badge & Demo reset button */
+.acc-info,
+.account-switcher,
+[class*='account-switcher'],
+[class*='acc-info'] {
+    &__balance,
+    &__button,
+    [class*='balance'] {
+        @media (max-width: 768px) {
+            border-radius: 999px;
+            padding: 0.45rem 0.9rem;
+            font-size: 1.35rem;
+            line-height: 1.2;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+    }
+
+    .is-real,
+    .real-account,
+    [data-is-virtual='false'],
+    [data-account-type='real'] {
+        color: #16a34a !important;
+        font-weight: 600;
+    }
+
+    .usa-flag,
+    .flag-us,
+    [class*='flag-usd'] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.8rem;
+        height: 1.8rem;
+        border-radius: 50%;
+        overflow: hidden;
+        flex-shrink: 0;
+
+        svg,
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+    }
+
+    .demo-reset-btn,
+    [class*='reset-balance'] {
+        color: #16a34a;
+        font-weight: 600;
+        cursor: pointer;
+    }
+}
+
+@media (max-width: 768px) {
+    .dashboard,
+    [class*='dashboard'] {
+        max-width: 100%;
+        overflow-x: hidden;
+
+        [class*='grid'],
+        [class*='cards'] {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
     }
 }
