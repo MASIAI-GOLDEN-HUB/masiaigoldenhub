@@ -977,7 +977,7 @@ html {
     cursor: pointer;
 }
 
-/* Demo mode (.acc-info--is-virtual): circular 'D' badge instead of USA flag */
+/* Demo mode (.acc-info--is-virtual): circular 'D' badge + crisp white balance */
 .acc-info--is-virtual,
 .acc-info--demo,
 .is-demo,
@@ -986,11 +986,15 @@ html {
 [data-account-type='demo'],
 body.is-demo,
 body[data-account-type='demo'] {
-    color: inherit !important;
+    color: #ffffff !important;
 
     .acc-info__balance,
-    .acc-info__balance-section {
-        color: inherit !important;
+    .acc-info__balance *,
+    .acc-info__balance-section,
+    .acc-info__balance-section *,
+    .account-switcher__balance,
+    .account-switcher__balance * {
+        color: #ffffff !important;
     }
 
     .acc-info__balance-section::before,
