@@ -800,7 +800,7 @@
     }
 }
 
-/* Default ~77.5% scale (between 75% and 80%) + keep tabs clickable */
+/* Default ~77.5% scale (between 75% and 80%) + keep tabs & Run button visible */
 html {
     font-size: 7.75px !important;
 
@@ -810,11 +810,15 @@ html {
 }
 
 .main {
+    overflow: visible !important;
+
     &__container {
+        overflow: visible !important;
+
         .dc-tabs__list {
             position: relative;
             z-index: 10;
-            padding-right: 26rem;
+            padding-right: 2rem;
         }
 
         .dc-tabs__item {
@@ -825,7 +829,10 @@ html {
     }
 
     &__run-strategy-wrapper {
-        z-index: 5;
-        pointer-events: auto;
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        z-index: 20 !important;
+        pointer-events: auto !important;
     }
 }
