@@ -799,3 +799,33 @@
         }
     }
 }
+
+/* Default ~77.5% scale (between 75% and 80%) + keep tabs clickable */
+html {
+    font-size: 7.75px !important;
+
+    @media (max-width: 768px) {
+        font-size: 7.75px !important;
+    }
+}
+
+.main {
+    &__container {
+        .dc-tabs__list {
+            position: relative;
+            z-index: 10;
+            padding-right: 26rem;
+        }
+
+        .dc-tabs__item {
+            position: relative;
+            z-index: 11;
+            pointer-events: auto !important;
+        }
+    }
+
+    &__run-strategy-wrapper {
+        z-index: 5;
+        pointer-events: auto;
+    }
+}
