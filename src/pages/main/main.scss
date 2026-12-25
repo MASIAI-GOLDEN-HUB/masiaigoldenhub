@@ -861,12 +861,19 @@ html {
     }
 }
 
-/* Push account balance block to the right side + real account styling */
+/* Push account info & balance block to the right side + circular USA flag badge */
+#dt_core_account-info_acc-info,
+.acc-info,
+.acc-info--interactive {
+    margin-inline-start: auto !important;
+    margin-left: auto !important;
+    margin-inline-end: 1.2rem !important;
+    margin-right: 1.2rem !important;
+}
+
 .acc-info,
 .acc-info__content,
 .acc-info__balance-section {
-    margin-inline-start: auto !important;
-    margin-left: auto !important;
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
@@ -894,11 +901,13 @@ html {
         content: '';
         display: inline-block;
         width: 2rem;
-        height: 1.4rem;
+        height: 2rem;
         flex-shrink: 0;
-        border-radius: 0.25rem;
+        border-radius: 50%;
+        overflow: hidden;
         box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16);
         background-color: #ffffff;
+        background-position: center;
         background-repeat: no-repeat;
         background-size: cover;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Crect width='60' height='30' fill='%23ffffff'/%3E%3Cpath d='M0 0h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0z' fill='%23b22234'/%3E%3Crect width='24' height='16.15' fill='%233c3b6e'/%3E%3C/svg%3E");
@@ -914,14 +923,16 @@ html {
 }
 
 .usa-flag,
-.flag-us {
+.flag-us,
+.acc-info__usa-flag,
+.account-switcher__usa-flag {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 2rem;
-    height: 1.4rem;
+    height: 2rem;
     margin-inline-end: 0.6rem;
-    border-radius: 0.25rem;
+    border-radius: 50%;
     overflow: hidden;
     flex-shrink: 0;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
@@ -931,17 +942,22 @@ html {
         width: 100%;
         height: 100%;
         object-fit: cover;
+        border-radius: 50%;
         display: block;
     }
 }
 
 .usa-flag:empty::before,
-.flag-us:empty::before {
+.flag-us:empty::before,
+.acc-info__usa-flag:empty::before,
+.account-switcher__usa-flag:empty::before {
     content: '';
     display: block;
     width: 100%;
     height: 100%;
+    border-radius: 50%;
     background-color: #ffffff;
+    background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Crect width='60' height='30' fill='%23ffffff'/%3E%3Cpath d='M0 0h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0z' fill='%23b22234'/%3E%3Crect width='24' height='16.15' fill='%233c3b6e'/%3E%3C/svg%3E");
