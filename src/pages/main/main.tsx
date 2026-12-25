@@ -42,53 +42,17 @@ import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
 import RunStrategy from '../dashboard/run-strategy';
-import TabScroll from '@/components/tab-scroll';
 import './main.scss';
 
 const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
-const AnalysisTool = lazy(() => import('@/components/analysis-tool'));
-const BulkTrader = lazy(() => import('@/components/bulk-trader'));
-const TradingBots = lazy(() => import('@/components/trading-bots'));
 const Tutorial = lazy(() => import('../tutorials'));
-const TradingViewTab = lazy(() =>
-    import('@/components/trading-view-chart/trading-view').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>Masiai Golden Hub — TradingView</h3>
-                <p>Chart feed ready on 1HZ75V, R_75, R_100, EUR/USD, and Gold.</p>
-            </div>
-        ),
-    }))
-);
-const ProAITab = lazy(() =>
-    import('@/components/pro-ai').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>Pro AI Signal Engine</h3>
-                <p>Monitors Over/Under &amp; digit streak probabilities with 1:3 R:R &amp; Martingale risk controls.</p>
-            </div>
-        ),
-    }))
-);
-const ManualTraderTab = lazy(() =>
-    import('@/components/manual-trader').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>Manual Trader</h3>
-                <p>Quick Over/Under &amp; barrier execution panel for synthetic indices and forex.</p>
-            </div>
-        ),
-    }))
-);
-const AIScannerTab = lazy(() =>
-    import('@/components/ai-scanner').catch(() => ({
-        default: () => (
-            <div style={{ padding: 24, color: '#f8fafc' }}>
-                <h3>AI Market Scanner</h3>
-                <p>Scans live tick distributions and highlights 2nd-least digits and breakout setups.</p>
-            </div>
-        ),
-    }))
+
+// Placeholder view for tabs you are building or wiring next
+const PlaceholderTab = ({ title }: { title: string }) => (
+    <div style={{ padding: 24, color: 'var(--text-general)' }}>
+        <h3>{title}</h3>
+        <p>Ready to add your custom component here.</p>
+    </div>
 );
 
 const AppWrapper = observer(() => {
@@ -122,30 +86,29 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
+
+    // Clean 9-tab route hash list
     const hash = [
         'dashboard',
         'bot_builder',
-        'chart',
-        'tutorial',
-        'trading_bots',
-        'bulk_trader',
+        'free_bots',
         'analysis_tool',
+        'bulk_trader',
         'trading_view',
-        'pro_ai',
-        'manual_trader',
-        'ai_scanner',
+        'risk_calculator',
+        'charts',
+        'tutorials',
     ];
+
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
     const [left_tab_shadow, setLeftTabShadow] = useState<boolean>(false);
     const [right_tab_shadow, setRightTabShadow] = useState<boolean>(false);
-
     const [tradeTypeModalState, setTradeTypeModalState] = useState(getModalState());
 
     const getTradeTypeModalProps = () => {
         const { tradeTypeData } = tradeTypeModalState;
-
         return {
             is_visible: tradeTypeModalState.isVisible,
             trade_type_display_name: tradeTypeData?.displayName || '',
@@ -183,23 +146,13 @@ const AppWrapper = observer(() => {
         const el_tutorial = document.getElementById('id-tutorials');
 
         const observer_dashboard = new window.IntersectionObserver(
-            ([entry]) => {
-                setLeftTabShadow(!entry?.isIntersecting);
-            },
-            {
-                root: null,
-                threshold: 0.5,
-            }
+            ([entry]) => setLeftTabShadow(!entry?.isIntersecting),
+            { root: null, threshold: 0.5 }
         );
 
         const observer_tutorial = new window.IntersectionObserver(
-            ([entry]) => {
-                setRightTabShadow(!entry?.isIntersecting);
-            },
-            {
-                root: null,
-                threshold: 0.5,
-            }
+            ([entry]) => setRightTabShadow(!entry?.isIntersecting),
+            { root: null, threshold: 0.5 }
         );
 
         if (el_dashboard) observer_dashboard.observe(el_dashboard);
@@ -245,17 +198,13 @@ const AppWrapper = observer(() => {
 
                 const handleTradeTypeModal = () => {
                     checkAndShowTradeTypeModal(
-                        () => {
-                            enableUrlParameterApplication();
-                        },
+                        () => enableUrlParameterApplication(),
                         () => {}
                     );
                 };
 
                 if (!blockly_store.is_loading) {
-                    setTimeout(() => {
-                        handleTradeTypeModal();
-                    }, 500);
+                    setTimeout(() => handleTradeTypeModal(), 500);
                 } else {
                     let pollAttempts = 0;
                     const maxPollAttempts = 10;
@@ -265,14 +214,9 @@ const AppWrapper = observer(() => {
                             handleTradeTypeModal();
                             return;
                         }
-
                         if (pollAttempts < maxPollAttempts) {
                             pollAttempts++;
                             pollTimeoutId = setTimeout(checkBlocklyLoaded, 500);
-                        } else {
-                            console.warn(
-                                'Blockly loading timeout after 5 seconds - proceeding without URL parameter check'
-                            );
                         }
                     };
 
@@ -327,20 +271,19 @@ const AppWrapper = observer(() => {
         const trashcan_init_id = setTimeout(() => {
             if (active_tab === BOT_BUILDER && Blockly?.derivWorkspace?.trashcan) {
                 const trashcanY = window.innerHeight - 250;
-                let trashcanX;
-                if (is_drawer_open) {
-                    trashcanX = isDbotRTL() ? 380 : window.innerWidth - 460;
-                } else {
-                    trashcanX = isDbotRTL() ? 20 : window.innerWidth - 100;
-                }
+                const trashcanX = is_drawer_open
+                    ? isDbotRTL()
+                        ? 380
+                        : window.innerWidth - 460
+                    : isDbotRTL()
+                      ? 20
+                      : window.innerWidth - 100;
                 Blockly?.derivWorkspace?.trashcan?.setTrashcanPosition(trashcanX, trashcanY);
             }
         }, 100);
 
-        return () => {
-            clearTimeout(trashcan_init_id);
-        };
-        //eslint-disable-next-line react-hooks/exhaustive-deps
+        return () => clearTimeout(trashcan_init_id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [active_tab, is_drawer_open]);
 
     useEffect(() => {
@@ -389,7 +332,7 @@ const AppWrapper = observer(() => {
                     style={{ overflowY: 'auto' }}
                 >
                     <div>
-                        {!isDesktop && left_tab_shadow && <span className='tabs-shadow tabs-shadow--left' />}{' '}
+                        {!isDesktop && left_tab_shadow && <span className='tabs-shadow tabs-shadow--left' />}
                         <Tabs active_index={active_tab} className='main__tabs' onTabItemClick={handleTabChange} top>
                             <div
                                 label={
@@ -406,6 +349,7 @@ const AppWrapper = observer(() => {
                             >
                                 <Dashboard handleTabChange={handleTabChange} />
                             </div>
+
                             <div
                                 label={
                                     <>
@@ -419,6 +363,87 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-bot-builder'
                             />
+
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--text-general)'
+                                        />
+                                        <Localize i18n_default_text='Free Bots' />
+                                    </>
+                                }
+                                id='id-free-bots'
+                            >
+                                <PlaceholderTab title='Free Bots' />
+                            </div>
+
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedChartLineCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--text-general)'
+                                        />
+                                        <Localize i18n_default_text='Analysis Tool' />
+                                    </>
+                                }
+                                id='id-analysis-tool'
+                            >
+                                <PlaceholderTab title='Analysis Tool' />
+                            </div>
+
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedChartLineCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--text-general)'
+                                        />
+                                        <Localize i18n_default_text='Bulk Trader' />
+                                    </>
+                                }
+                                id='id-bulk-trader'
+                            >
+                                <PlaceholderTab title='Bulk Trader' />
+                            </div>
+
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedChartLineCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--text-general)'
+                                        />
+                                        <Localize i18n_default_text='TradingView' />
+                                    </>
+                                }
+                                id='id-trading-view'
+                            >
+                                <PlaceholderTab title='TradingView' />
+                            </div>
+
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedChartLineCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--text-general)'
+                                        />
+                                        <Localize i18n_default_text='Risk Calculator' />
+                                    </>
+                                }
+                                id='id-risk-calculator'
+                            >
+                                <PlaceholderTab title='Risk Calculator' />
+                            </div>
+
                             <div
                                 label={
                                     <>
@@ -442,6 +467,7 @@ const AppWrapper = observer(() => {
                                     <ChartWrapper show_digits_stats={false} />
                                 </Suspense>
                             </div>
+
                             <div
                                 label={
                                     <>
@@ -466,129 +492,8 @@ const AppWrapper = observer(() => {
                                     </Suspense>
                                 </div>
                             </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Trading Bots' />
-                                    </>
-                                }
-                                id='id-trading-bots'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading bots...')} />}>
-                                    <TradingBots onLoaded={() => handleTabChange(DBOT_TABS.BOT_BUILDER)} />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Bulk Trader' />
-                                    </>
-                                }
-                                id='id-bulk-trader'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading bulk trader...')} />}>
-                                    <BulkTrader />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Analysis Tool' />
-                                    </>
-                                }
-                                id='id-analysis-tool'
-                            >
-                                <TabScroll><Suspense
-                                    fallback={<ChunkLoader message={localize('Please wait, loading analysis tool...')} />}
-                                >
-                                    <AnalysisTool />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='TradingView' />
-                                    </>
-                                }
-                                id='id-trading-view'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading TradingView...')} />}>
-                                    <TradingViewTab symbol='1HZ75V' theme='dark' />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedObjectsColumnCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Pro AI' />
-                                    </>
-                                }
-                                id='id-pro-ai'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading Pro AI...')} />}>
-                                    <ProAITab />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedPuzzlePieceTwoCaptionBoldIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='Manual Trader' />
-                                    </>
-                                }
-                                id='id-manual-trader'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading Manual Trader...')} />}>
-                                    <ManualTraderTab />
-                                </Suspense></TabScroll>
-                            </div>
-                            <div
-                                label={
-                                    <>
-                                        <LabelPairedChartLineCaptionRegularIcon
-                                            height='24px'
-                                            width='24px'
-                                            fill='var(--text-general)'
-                                        />
-                                        <Localize i18n_default_text='AI Scanner' />
-                                    </>
-                                }
-                                id='id-ai-scanner'
-                            >
-                                <TabScroll><Suspense fallback={<ChunkLoader message={localize('Please wait, loading AI Scanner...')} />}>
-                                    <AIScannerTab />
-                                </Suspense></TabScroll>
-                            </div>
                         </Tabs>
-                        {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}{' '}
+                        {!isDesktop && right_tab_shadow && <span className='tabs-shadow tabs-shadow--right' />}
                     </div>
                 </div>
             </div>
