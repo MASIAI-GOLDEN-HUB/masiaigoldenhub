@@ -1,0 +1,25 @@
+// Every custom tab scrolls inside this box, on laptop (full screen), tablet and phone.
+// Sizes: header + tab bar + run bar are about 21rem on desktop and about 18rem on small screens.
+.masiai-tab-scroll {
+    width: 100%;
+    height: calc(100vh - 21rem);
+    height: calc(100dvh - 21rem);
+    min-height: 260px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+
+    @media (max-width: 1279px) {
+        height: calc(100vh - 18rem);
+        height: calc(100dvh - 18rem);
+    }
+
+    img,
+    canvas,
+    svg {
+        max-width: 100%;
+    }
+}
