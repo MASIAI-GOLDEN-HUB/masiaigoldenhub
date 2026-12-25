@@ -861,7 +861,7 @@ html {
     }
 }
 
-/* Real account green styling, USA flag badge & Demo reset button */
+/* Real account green styling, full-color USA flag badge & Demo reset button */
 .acc-info__balance,
 .acc-info__button,
 .account-switcher__balance,
@@ -890,11 +890,13 @@ html {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.8rem;
-    height: 1.8rem;
-    border-radius: 50%;
+    width: 2rem;
+    height: 1.4rem;
+    margin-inline-end: 0.6rem;
+    border-radius: 0.25rem;
     overflow: hidden;
     flex-shrink: 0;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
 
     svg,
     img {
@@ -903,6 +905,18 @@ html {
         object-fit: cover;
         display: block;
     }
+}
+
+.usa-flag:empty::before,
+.flag-us:empty::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background-color: #ffffff;
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Crect width='60' height='30' fill='%23ffffff'/%3E%3Cpath d='M0 0h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0zm0 4.62h60v2.31H0z' fill='%23b22234'/%3E%3Crect width='24' height='16.15' fill='%233c3b6e'/%3E%3C/svg%3E");
 }
 
 .demo-reset-btn {
