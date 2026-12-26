@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { observer } from 'mobx-react-lite';
 import { generateOAuthURL } from '@/components/shared';
@@ -10,28 +10,13 @@ import { useStore } from '@/hooks/useStore';
 import { Localize } from '@deriv-com/translations';
 import { Header, useDevice, Wrapper } from '@deriv-com/ui';
 import AccountSwitcher from './account-switcher';
+import { getSourceText, rewriteText, TextCache } from './dom-text-rewrite';
 import MenuItems from './menu-items';
 import MobileMenu from './mobile-menu';
 import './header.scss';
 
 const FALLBACK_KES_PER_USD = 129.97;
 type DisplayCurrency = 'USD' | 'KSH';
-
-interface RawAmountMeta {
-    amount: number;
-    curr: DisplayCurrency;
-    sign: string;
-    space: string;
-}
-
-interface ElementSplitMeta {
-    amountNode: Text;
-    currNode: Text | null;
-    amount: number;
-    curr: DisplayCurrency;
-    sign: string;
-    space: string;
-}
 
 const parseBalanceValue = (value: unknown): number | null => {
     if (typeof value === 'number') {
@@ -77,52 +62,6 @@ const SKIPPED_PARENT_TAGS = new Set([
 const normalizeCurrency = (raw: string): DisplayCurrency =>
     raw.toUpperCase() === 'KES' || raw.toUpperCase() === 'KSH' ? 'KSH' : 'USD';
 
-const syncZeroedSummaryTotals = (
-    rowStakesUsd: number,
-    rowPnlUsd: number,
-    displayCurrency: DisplayCurrency,
-    convertAmount: (amount: number, fromCurr: DisplayCurrency, toCurr: DisplayCurrency) => number
-) => {
-    const sections = Array.from(
-        document.querySelectorAll('div, section, footer') as NodeListOf<HTMLElement>
-    );
-
-    for (const section of sections) {
-        if (section.closest('.mgh-header-tools')) continue;
-        const text = section.textContent || '';
-        if (!/Total stake/i.test(text) || !/Total profit\/loss/i.test(text)) continue;
-        if (section.querySelectorAll('div, section, footer').length > 25) continue;
-
-        const candidates = Array.from(
-            section.querySelectorAll('span, div, p, strong, b') as NodeListOf<HTMLElement>
-        ).filter((el) => el.children.length === 0 && !el.closest('.mgh-header-tools'));
-
-        for (const el of candidates) {
-            const raw = (el.textContent || '').trim();
-            if (!/^[+-]?0(?:\.0+)?\s*(?:USD|KES|KSH)?$/i.test(raw)) continue;
-
-            const parentText = (el.parentElement?.textContent || '').toLowerCase();
-            const isPnl =
-                parentText.includes('profit/loss') || raw.startsWith('+') || raw.startsWith('-');
-            const isStake = parentText.includes('total stake');
-            const isPayout = parentText.includes('total payout');
-
-            if (isPnl && rowPnlUsd !== 0) {
-                const convertedPnl = convertAmount(Math.abs(rowPnlUsd), 'USD', displayCurrency);
-                const sign = rowPnlUsd >= 0 ? '+' : '-';
-                el.textContent = `${sign}${formatCurrencyNumber(convertedPnl)} ${displayCurrency}`;
-            } else if (isStake && rowStakesUsd > 0) {
-                const convertedStake = convertAmount(rowStakesUsd, 'USD', displayCurrency);
-                el.textContent = `${formatCurrencyNumber(convertedStake)} ${displayCurrency}`;
-            } else if (isPayout && rowStakesUsd + rowPnlUsd > 0) {
-                const payoutUsd = Math.max(0, rowStakesUsd + rowPnlUsd);
-                const convertedPayout = convertAmount(payoutUsd, 'USD', displayCurrency);
-                el.textContent = `${formatCurrencyNumber(convertedPayout)} ${displayCurrency}`;
-            }
-        }
-    }
-};
-
 const AppHeader = observer(() => {
     const { isDesktop } = useDevice();
     const { isAuthorizing, activeLoginid, setIsAuthorizing } = useApiBase();
@@ -145,6 +84,8 @@ const AppHeader = observer(() => {
     });
 
     const handleLogout = useLogout();
+    // Kept across effect re-runs so the originals survive balance and rate updates
+    const textCache = useRef<TextCache>(new WeakMap());
 
     const { baseBalance, hasValidBalance } = useMemo(() => {
         const loginid = activeLoginid || client?.loginid;
@@ -220,147 +161,59 @@ const AppHeader = observer(() => {
 
     useEffect(() => {
         let isSyncingDom = false;
-        const textNodeMeta = new WeakMap<Text, RawAmountMeta[]>();
-        const splitElementMeta = new WeakMap<HTMLElement, ElementSplitMeta>();
+        const cache = textCache.current;
 
-        const recordRowMetrics = (
-            rawText: string,
-            amount: number,
-            curr: DisplayCurrency,
-            sign: string,
-            totals: { stakesUsd: number; pnlUsd: number }
-        ) => {
-            const usdValue = convertAmount(amount, curr, 'USD');
-            const trimmed = rawText.trim();
-            if (sign === '+' || sign === '-' || /^[+-]/.test(trimmed)) {
-                totals.pnlUsd += sign === '-' ? -usdValue : usdValue;
-            } else if (/^\d[\d,]*(?:\.\d+)?(?:\s*(?:USD|KES|KSH))?$/i.test(trimmed)) {
-                totals.stakesUsd += usdValue;
-            }
+        const formatConverted = (raw: string, currency: string, sign: string) => {
+            const amount = parseBalanceValue(raw);
+            if (amount === null) return null;
+            const converted = convertAmount(Math.abs(amount), normalizeCurrency(currency), displayCurrency);
+            return `${sign}${formatCurrencyNumber(Math.abs(converted))}`;
         };
 
-        const convertSingleTextNode = (
-            node: Text,
-            totals: { stakesUsd: number; pnlUsd: number }
-        ) => {
+        const getSign = (raw: string) => (raw.startsWith('+') ? '+' : raw.startsWith('-') ? '-' : '');
+
+        const convertSingleTextNode = (node: Text) => {
             const parentEl = node.parentElement;
             if (!parentEl || SKIPPED_PARENT_TAGS.has(parentEl.tagName)) return;
             if (parentEl.closest('.mgh-header-tools')) return;
+            if (!getSourceText(cache, node).match(CURRENCY_AMOUNT_REGEX)) return;
 
-            const currentVal = node.nodeValue || '';
-            let entries = textNodeMeta.get(node);
-
-            if (!entries) {
-                CURRENCY_AMOUNT_REGEX.lastIndex = 0;
-                const matches = Array.from(currentVal.matchAll(CURRENCY_AMOUNT_REGEX));
-                if (matches.length === 0) return;
-
-                const parsedEntries: RawAmountMeta[] = [];
-                for (const match of matches) {
-                    const rawNum = parseBalanceValue(match[1]);
-                    if (rawNum === null) continue;
-                    const curr = normalizeCurrency(match[3]);
-                    const sign = match[1].startsWith('+')
-                        ? '+'
-                        : match[1].startsWith('-')
-                          ? '-'
-                          : '';
-                    parsedEntries.push({
-                        amount: Math.abs(rawNum),
-                        curr,
-                        sign,
-                        space: match[2] || ' ',
-                    });
-                }
-
-                if (parsedEntries.length === 0) return;
-                entries = parsedEntries;
-                textNodeMeta.set(node, entries);
-            }
-
-            entries.forEach((meta) => {
-                recordRowMetrics(currentVal, meta.amount, meta.curr, meta.sign, totals);
-            });
-
-            let idx = 0;
-            CURRENCY_AMOUNT_REGEX.lastIndex = 0;
-            const nextVal = currentVal.replace(CURRENCY_AMOUNT_REGEX, (fullMatch) => {
-                const meta = entries?.[idx++];
-                if (!meta) return fullMatch;
-                const converted = convertAmount(meta.amount, meta.curr, displayCurrency);
-                return `${meta.sign}${formatCurrencyNumber(Math.abs(converted))}${meta.space}${displayCurrency}`;
-            });
-
-            if (nextVal !== currentVal) {
-                node.nodeValue = nextVal;
-            }
+            rewriteText(cache, node, source =>
+                source.replace(CURRENCY_AMOUNT_REGEX, (full, num: string, space: string, curr: string) => {
+                    const next = formatConverted(num, curr, getSign(num));
+                    return next === null ? full : `${next}${space || ' '}${displayCurrency}`;
+                })
+            );
         };
 
-        const convertSplitElements = (totals: { stakesUsd: number; pnlUsd: number }) => {
-            const elements = Array.from(
-                document.querySelectorAll('td, div, span, p, strong, b') as NodeListOf<HTMLElement>
-            );
+        // Amount and currency code rendered as separate text nodes
+        const convertSplitElements = () => {
+            const elements = document.querySelectorAll('td, div, span, p, strong, b') as NodeListOf<HTMLElement>;
 
-            for (const el of elements) {
-                if (SKIPPED_PARENT_TAGS.has(el.tagName)) continue;
-                if (el.closest('.mgh-header-tools')) continue;
+            elements.forEach(el => {
+                if (el.closest('.mgh-header-tools')) return;
 
-                let meta = splitElementMeta.get(el);
-                if (!meta) {
-                    const textParts: Array<{ node: Text; text: string }> = [];
-                    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-                    let n = walker.nextNode();
-                    while (n) {
-                        const txt = (n.nodeValue || '').trim();
-                        if (txt) {
-                            textParts.push({ node: n as Text, text: txt });
-                        }
-                        n = walker.nextNode();
-                    }
-
-                    if (textParts.length >= 2 && textParts.length <= 4) {
-                        const amountIdx = textParts.findIndex((p) => SINGLE_AMOUNT_RE.test(p.text));
-                        const currIdx = textParts.findIndex((p) => CURRENCY_CODE_RE.test(p.text));
-                        if (amountIdx !== -1 && currIdx !== -1 && amountIdx !== currIdx) {
-                            const rawNum = parseBalanceValue(textParts[amountIdx].text);
-                            if (rawNum !== null) {
-                                const sign = textParts[amountIdx].text.startsWith('+')
-                                    ? '+'
-                                    : textParts[amountIdx].text.startsWith('-')
-                                      ? '-'
-                                      : '';
-                                meta = {
-                                    amountNode: textParts[amountIdx].node,
-                                    currNode: textParts[currIdx].node,
-                                    amount: Math.abs(rawNum),
-                                    curr: normalizeCurrency(textParts[currIdx].text),
-                                    sign,
-                                    space: '',
-                                };
-                                splitElementMeta.set(el, meta);
-                            }
-                        }
-                    }
+                const parts: Text[] = [];
+                const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                let n = walker.nextNode();
+                while (n && parts.length <= 4) {
+                    if ((n.nodeValue || '').trim()) parts.push(n as Text);
+                    n = walker.nextNode();
                 }
+                if (parts.length < 2 || parts.length > 4) return;
 
-                if (meta) {
-                    recordRowMetrics(
-                        meta.amountNode.nodeValue || '',
-                        meta.amount,
-                        meta.curr,
-                        meta.sign,
-                        totals
-                    );
-                    const converted = convertAmount(meta.amount, meta.curr, displayCurrency);
-                    const nextNumStr = `${meta.sign}${formatCurrencyNumber(Math.abs(converted))}`;
-                    if (meta.amountNode.nodeValue !== nextNumStr) {
-                        meta.amountNode.nodeValue = nextNumStr;
-                    }
-                    if (meta.currNode && meta.currNode.nodeValue !== displayCurrency) {
-                        meta.currNode.nodeValue = displayCurrency;
-                    }
-                }
-            }
+                const text = (node: Text) => getSourceText(cache, node).trim();
+                const amountNode = parts.find(node => SINGLE_AMOUNT_RE.test(text(node)));
+                const currNode = parts.find(node => CURRENCY_CODE_RE.test(text(node)));
+                if (!amountNode || !currNode) return;
+
+                const currency = text(currNode);
+                rewriteText(cache, amountNode, source => {
+                    const raw = source.trim();
+                    return formatConverted(raw, currency, getSign(raw)) ?? source;
+                });
+                rewriteText(cache, currNode, () => displayCurrency);
+            });
         };
 
         const applyConversions = () => {
@@ -377,22 +230,14 @@ const AppHeader = observer(() => {
                     }
                 }
 
-                const totals = { stakesUsd: 0, pnlUsd: 0 };
-
                 const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
                 let currentNode = walker.nextNode();
                 while (currentNode) {
-                    convertSingleTextNode(currentNode as Text, totals);
+                    convertSingleTextNode(currentNode as Text);
                     currentNode = walker.nextNode();
                 }
 
-                convertSplitElements(totals);
-                syncZeroedSummaryTotals(
-                    totals.stakesUsd,
-                    totals.pnlUsd,
-                    displayCurrency,
-                    convertAmount
-                );
+                convertSplitElements();
             } finally {
                 isSyncingDom = false;
             }
