@@ -186,7 +186,7 @@ const TradingBots = ({ onLoaded }: Props) => {
     const rule = RULES.find(r => r.id === ruleId)!;
 
     return (
-        <div style={{ padding: 16, color: 'var(--text-general)' }}>
+        <div style={{ padding: '16px 16px 120px', color: 'var(--text-general)', height: 'calc(100vh - 200px)', overflowY: 'auto', boxSizing: 'border-box', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ background: '#0b1b34', color: '#e2e8f0', borderRadius: 12, padding: 14, marginBottom: 16 }}>
                 <div style={{ fontWeight: 700, fontSize: 17 }}>Auto Market Finder</div>
                 <div style={{ fontSize: 13, color: '#94a3b8', margin: '4px 0 10px' }}>
