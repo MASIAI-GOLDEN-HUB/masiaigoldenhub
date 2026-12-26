@@ -475,3 +475,10 @@
         flex-shrink: 0;
     }
 }
+
+/* Narrow screens: start the open panel below the header, so the balance isn't covered */
+.run-panel__container--mobile .dc-drawer.dc-drawer--open {
+    top: 5.4rem !important;
+    height: calc(100% - 11.8rem) !important;
+    transform: none !important;
+}
