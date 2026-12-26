@@ -861,6 +861,12 @@ html {
     }
 }
 
+/* Hide the 'M' logo badge in the top header */
+.app-header__logo-badge,
+span.app-header__logo-badge {
+    display: none !important;
+}
+
 /* Push account info & balance block to the right side + circular USA flag badge */
 #dt_core_account-info_acc-info,
 .acc-info,
@@ -1025,6 +1031,106 @@ body[data-account-type='demo'] {
     .acc-info__usa-flag,
     .account-switcher__usa-flag {
         display: none;
+    }
+}
+
+/* Header tools: automatic KSH <-> USD converter + Call & Socials */
+.mgh-header-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 30;
+}
+
+.mgh-converter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 1.2rem;
+    color: #ffffff;
+
+    &__field {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+
+        span {
+            font-weight: 700;
+            opacity: 0.85;
+        }
+
+        input {
+            width: 6rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.4rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(0, 0, 0, 0.35);
+            color: #ffffff;
+            font-size: 1.2rem;
+        }
+    }
+
+    &__arrow {
+        color: #2ab6b8;
+        font-weight: 700;
+    }
+}
+
+.mgh-social-wrap {
+    position: relative;
+}
+
+.mgh-social-trigger {
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid rgba(42, 182, 184, 0.6);
+    background: rgba(42, 182, 184, 0.14);
+    color: #ffffff;
+    font-size: 1.2rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.mgh-social-popover {
+    position: absolute;
+    top: calc(100% + 0.6rem);
+    left: 0;
+    min-width: 21rem;
+    padding: 0.8rem;
+    border-radius: 0.8rem;
+    background: #14171f;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    z-index: 1200;
+
+    &__title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #2ab6b8;
+        padding-bottom: 0.35rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+}
+
+.mgh-social-link {
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 1.25rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.4rem;
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.08);
     }
 }
 
