@@ -407,7 +407,11 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-analysis-tool'
                             >
-                                <PlaceholderTab title='Analysis Tool' />
+                                <iframe
+                                    src='/analysis-tool.html'
+                                    title='Analysis Tool'
+                                    style={{ width: '100%', height: '75vh', border: 0 }}
+                                />
                             </div>
 
                             <div
