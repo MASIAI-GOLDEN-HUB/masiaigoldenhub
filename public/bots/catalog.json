@@ -1,8 +1,51 @@
 [
-  { "id": "flexi-over-under", "name": "Masiai Flexi Over/Under Bot", "category": "Free Bots", "description": "Flexible Over/Under digit strategy for synthetic indices. Always test on a Demo account first and use strict stake and stop-loss limits.", "file": "masiai-flexi-over-under.xml" },
-  { "id": "masiai-apex", "name": "MASIAI_APEX", "category": "Free Bots", "description": "Masiai 2026 Edition - Premium trading bot with advanced market analysis and automated execution.", "file": "masiai-apex.xml" },
-  { "id": "alpha-2026", "name": "Alpha Version 2026 Edition", "category": "Free Bots", "description": "Premium trading bot with advanced market analysis and automated execution.", "file": "alpha-2026.xml" },
-  { "id": "candle-mine", "name": "Updated Version Of Candle Mine", "category": "Free Bots", "description": "Automated trading system designed for consistent profits with intelligent risk management.", "file": "candle-mine.xml" },
-  { "id": "entry-point-v1", "name": "Entry Point Bot V1", "category": "Free Bots", "description": "Smart entry detection system. Identifies optimal trading opportunities with precision timing and risk management.", "file": "entry-point-v1.xml" },
-  { "id": "expert-wager-v3", "name": "Updated Expert Wager Version 3", "category": "Free Bots", "description": "Trades rise/fall markets, even/odd, matches/differs, and over/under.", "file": "expert-wager-v3.xml" }
+  {
+    "id": "flexi-over-under",
+    "name": "Masiai Flexi Over/Under Bot",
+    "category": "Free Bots",
+    "description": "Trades Over or Under. After a loss it switches to your recovery digit (for example Over 2, then Over 3, or Under 7, then Under 6) and doubles the stake. Test on a Demo account first.",
+    "file": "masiai-flexi-over-under.xml"
+  },
+  {
+    "id": "masiai-apex",
+    "name": "MASIAI_APEX",
+    "category": "Free Bots",
+    "description": "Trades Over 1 with an adjustable martingale. Test on a Demo account first.",
+    "file": "masiai-apex.xml"
+  },
+  {
+    "id": "alpha-2026",
+    "name": "Alpha Version 2026 Edition",
+    "category": "Free Bots",
+    "description": "Over 5 bot with 1-tick trades. Doubles the stake after a loss and stops at your loss limit. High risk, test on a Demo account first.",
+    "file": "alpha-2026-edition.xml"
+  },
+  {
+    "id": "candle-mine",
+    "name": "Updated Version Of Candle Mine",
+    "category": "Free Bots",
+    "description": "Trades Even on Volatility 100. Doubles the stake after a loss and stops at your loss limit. High risk, test on a Demo account first.",
+    "file": "updated-candle-mine.xml"
+  },
+  {
+    "id": "entry-point-v1",
+    "name": "Entry Point Bot V1",
+    "category": "Free Bots",
+    "description": "Over 3 bot on Volatility 25. Multiplies the stake by 2.1 after a loss and has no stop loss. Very high risk, test on a Demo account only.",
+    "file": "entry-pro.xml"
+  },
+  {
+    "id": "expert-wager-v3",
+    "name": "Updated Expert Wager Version 3",
+    "category": "Free Bots",
+    "description": "Even/Odd bot on Volatility 10 (1s). Doubles the stake after a loss, switches from Even to Odd after two losses, and stops after four straight losses. Test on a Demo account first.",
+    "file": "updated-expert-wager-v3.xml"
+  },
+  {
+    "id": "over-recovery",
+    "name": "Over & Under Destroyer",
+    "category": "Free Bots",
+    "description": "Trades Over 2. After a loss it recovers with Under 6 and doubles the stake, then returns to Over after a win. Test on a Demo account first.",
+    "file": "masiai-over-recovery.xml"
+  }
 ]
