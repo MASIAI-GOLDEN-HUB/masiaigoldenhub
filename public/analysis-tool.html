@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analysis Tool | Masiai Golden Hub</title>
+<style>
+:root{--bg:#fff;--soft:#f5f6f8;--ink:#14213d;--mut:#667085;--line:#e3e6ea;--gold:#b8860b;--g:#079669;--r:#dc2626;--b:#1d6fe0;--o:#d97706;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101725;--soft:#1a2335;--ink:#eef1f6;--mut:#9aa6ba;--line:#2d3850;--gold:#e0b13a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font-size:22px;border-bottom:3px solid var(--gold);padding-bottom:8px}
+h2{font-size:16px;margin:24px 0 10px}
+label{display:block;margin:10px 0;color:var(--mut)}
+select,input{width:100%;padding:10px;margin-top:4px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.box{background:var(--soft);border-radius:10px;padding:14px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.price{display:flex;justify-content:space-between;font-size:26px;font-weight:700}
+.digits{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;justify-items:center}
+@media(min-width:1000px){.digits{grid-template-columns:repeat(10,1fr)}}
+.d{width:100%;max-width:56px;aspect-ratio:1;border-radius:50%;border:2px solid var(--line);display:grid;place-content:center;text-align:center;font-weight:700;font-size:18px}
+.d small{font-size:11px;font-weight:400}
+.d.c{outline:4px solid var(--gold);outline-offset:2px}
+.d.m,.d.s,.d.l,.d.n{color:#fff;border:0}
+.d.m{background:var(--g)}.d.s{background:var(--b)}.d.l{background:var(--r)}.d.n{background:var(--o)}
+.n2{font-size:22px;font-weight:700}
+.bar{height:7px;background:var(--line);border-radius:4px;margin-top:8px}.bar i{display:block;height:100%;width:0;border-radius:4px}
+.hist{display:flex;gap:6px;flex-wrap:wrap}
+.hist b{width:26px;height:26px;border-radius:50%;display:grid;place-content:center;color:#fff;font-size:12px}
+p{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Analysis Tool</h1>
+<label>Market<select id="market"></select></label>
+<div class="box price"><span id="price">…</span><span id="last"></span></div>
+<label>Ticks window (50 to 5000)<input id="size" type="number" min="50" max="5000" value="1000"></label>
+<p id="status" role="status">Connecting…</p>
+
+<h2>Digit distribution</h2>
+<div class="digits" id="digits"></div>
+<p>Green: most frequent. Blue: second. Orange: second least. Red: least. Gold ring: current digit.</p>
+
+<h2>Even/Odd</h2>
+<div class="row" id="eo"></div>
+<h2>Recent even/odd</h2>
+<div class="hist" id="eoh"></div>
+
+<label>Over/Under digit<select id="barrier"></select></label>
+<div class="row" id="ou"></div>
+<h2>Recent under/equal/over</h2>
+<div class="hist" id="ouh"></div>
+<p>Past digit frequencies do not predict the next tick. Trading carries a high risk of losing money.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const URL_WS='wss://api.derivws.com/trading/v1/options/ws/public';
+const markets=[];
+[10,15,25,30,50,75,90,100].forEach(v=>markets.push(['1HZ'+v+'V','Volatility '+v+' (1s) Index']));
+[10,25,50,75,100].forEach(v=>markets.push(['R_'+v,'Volatility '+v+' Index']));
+markets.forEach(m=>$('market').add(new Option(m[1],m[0])));
+$('market').value='1HZ75V';
+for(let i=0;i<10;i++)$('barrier').add(new Option(i,i));
+$('barrier').value=5;
+
+let ws,ticks=[],dp=2,size=1000,timer;
+function connect(){
+  clearTimeout(timer);
+  if(ws){ws.onclose=null;ws.close();}
+  ticks=[];$('price').textContent='…';$('last').textContent='';render();
+  $('status').textContent='Connecting…';
+  ws=new WebSocket(URL_WS);
+  ws.onopen=()=>ws.send(JSON.stringify({ticks_history:$('market').value,count:size,end:'latest',style:'ticks',subscribe:1}));
+  ws.onmessage=e=>{
+    const d=JSON.parse(e.data);
+    if(d.error){$('status').textContent='Deriv error: '+d.error.message;return;}
+    if(d.pip_size!=null)dp=d.pip_size;
+    if(d.history)ticks=d.history.prices.map(Number);
+    if(d.tick){if(d.tick.pip_size!=null)dp=d.tick.pip_size;ticks.push(Number(d.tick.quote));}
+    ticks=ticks.slice(-size);
+    $('status').textContent='Live, '+ticks.length+'/'+size+' ticks';
+    render();
+  };
+  ws.onclose=()=>{$('status').textContent='Disconnected. Reconnecting…';timer=setTimeout(connect,3000);};
+}
+function cards(id,items,total){
+  $(id).innerHTML=items.map(([name,n,col])=>{
+    const p=total?(n/total*100).toFixed(1):'0.0';
+    return `<div class="box">${name}<div class="n2">${n} <small>(${p}%)</small></div><div class="bar"><i style="width:${p}%;background:var(${col})"></i></div></div>`;
+  }).join('');
+}
+function hist(id,digits,fn){
+  $(id).innerHTML=digits.slice(-10).map(x=>{const [t,c]=fn(x);return `<b style="background:${c}">${t}</b>`;}).join('');
+}
+function render(){
+  const ds=ticks.map(q=>Number(q.toFixed(dp).slice(-1))),total=ds.length;
+  const count=Array(10).fill(0);ds.forEach(x=>count[x]++);
+  const order=[...count.keys()].sort((a,b)=>count[b]-count[a]);
+  const cls={[order[0]]:'m',[order[1]]:'s',[order[8]]:'n',[order[9]]:'l'};
+  const cur=ds[total-1];
+  if(total){$('price').textContent=ticks[total-1].toFixed(dp);$('last').textContent=cur;}
+  $('digits').innerHTML=count.map((n,i)=>`<div class="d ${total?cls[i]||'':''} ${i===cur?'c':''}">${i}<small>${total?(n/total*100).toFixed(1):'0.0'}%</small></div>`).join('');
+  const even=ds.filter(x=>x%2===0).length;
+  cards('eo',[['Even',even,'--g'],['Odd',total-even,'--r']],total);
+  hist('eoh',ds,x=>x%2?['O','#dc2626']:['E','#079669']);
+  const k=Number($('barrier').value);
+  const u=ds.filter(x=>x<k).length,q=ds.filter(x=>x===k).length;
+  cards('ou',[['Under',u,'--g'],['Equal',q,'--mut'],['Over',total-u-q,'--r']],total);
+  hist('ouh',ds,x=>x<k?['U','#079669']:x>k?['O','#dc2626']:['=','#667085']);
+}
+$('market').onchange=connect;
+$('barrier').onchange=render;
+$('size').onchange=()=>{size=Math.min(5000,Math.max(50,Math.round($('size').value)||1000));$('size').value=size;connect();};
+connect();
+</script>
+</body>
+</html>
