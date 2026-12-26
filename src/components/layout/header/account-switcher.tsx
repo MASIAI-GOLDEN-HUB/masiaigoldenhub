@@ -14,6 +14,7 @@ import './account-switcher.scss';
 
 const AccountSwitcher = observer(({ activeAccount }: TAccountSwitcher) => {
     const [isOpen, setIsOpen] = useState(false);
+    const [tab, setTab] = useState<'real' | 'demo'>('real');
     const wrapperRef = useRef<HTMLDivElement>(null);
     const { accountList, activeLoginid } = useApiBase();
     const { client, run_panel } = useStore() ?? {};
@@ -40,8 +41,9 @@ const AccountSwitcher = observer(({ activeAccount }: TAccountSwitcher) => {
 
     const toggleDropdown = useCallback(() => {
         if (is_bot_running || isSingleAccount) return;
+        setTab(activeAccount?.isVirtual ? 'demo' : 'real');
         setIsOpen(prev => !prev);
-    }, [is_bot_running, isSingleAccount]);
+    }, [is_bot_running, isSingleAccount, activeAccount?.isVirtual]);
 
     const handleAccountSelect = useCallback(
         (loginid: string) => {
@@ -141,7 +143,20 @@ const AccountSwitcher = observer(({ activeAccount }: TAccountSwitcher) => {
             </AccountInfoWrapper>
             {isOpen && (
                 <div className='acc-dropdown' role='listbox'>
-                    {formattedAccounts.map(account => (
+                    <div className='acc-dropdown__tabs'>
+                        {(['real', 'demo'] as const).map(key => (
+                            <button
+                                type='button'
+                                key={key}
+                                className={classNames('acc-dropdown__tab', { 'acc-dropdown__tab--active': tab === key })}
+                                onClick={() => setTab(key)}
+                            >
+                                {key === 'real' ? 'Real' : 'Demo'}
+                            </button>
+                        ))}
+                    </div>
+                    <div className='acc-dropdown__title'>Deriv accounts</div>
+                    {formattedAccounts.filter(account => account.isVirtual === (tab === 'demo')).map(account => (
                         <div
                             key={account.loginid}
                             role='option'
@@ -159,18 +174,10 @@ const AccountSwitcher = observer(({ activeAccount }: TAccountSwitcher) => {
                                 }
                             }}
                         >
-                            <Text
-                                size='xxxs'
-                                className={classNames('acc-dropdown__account-type', {
-                                    'acc-dropdown__account-type--virtual': account.isVirtual,
-                                })}
-                            >
-                                {account.isVirtual ? (
-                                    <Localize i18n_default_text='Demo account' />
-                                ) : (
-                                    <Localize i18n_default_text='Real account' />
-                                )}
-                            </Text>
+                            <span className='acc-dropdown__name'>
+                                {account.isVirtual ? 'Demo' : account.currency}
+                                <small>{account.loginid}</small>
+                            </span>
                             <Text size='xs' weight='bold' className='acc-dropdown__balance'>
                                 {account.currency ? (
                                     `${account.balance} ${getCurrencyDisplayCode(account.currency)}`
@@ -180,6 +187,9 @@ const AccountSwitcher = observer(({ activeAccount }: TAccountSwitcher) => {
                             </Text>
                         </div>
                     ))}
+                    <button type='button' className='acc-dropdown__logout' onClick={() => client?.logout()}>
+                        Logout
+                    </button>
                 </div>
             )}
         </div>

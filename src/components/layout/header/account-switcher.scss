@@ -786,3 +786,78 @@
         }
     }
 }
+
+/* Real / Demo tabs */
+.acc-dropdown {
+    min-width: 30rem;
+    background: #fff;
+    color: #333;
+
+    &__tabs {
+        display: flex;
+    }
+
+    &__tab {
+        flex: 1;
+        padding: 1.2rem;
+        border: 0;
+        border-bottom: 2px solid #eee;
+        background: #fff;
+        color: #333;
+        font-size: 1.4rem;
+        cursor: pointer;
+
+        &--active {
+            border-bottom-color: #ff444f;
+            font-weight: 700;
+        }
+    }
+
+    &__title {
+        padding: 1.2rem 1.6rem 0.4rem;
+        font-size: 1.3rem;
+        font-weight: 700;
+    }
+
+    .acc-dropdown__account {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1.6rem;
+        margin: 0.4rem 0.8rem;
+        border-radius: 6px;
+        background: #fff;
+
+        &--selected {
+            background: #d6dadb;
+        }
+    }
+
+    &__name {
+        display: flex;
+        flex-direction: column;
+        font-size: 1.4rem;
+        font-weight: 700;
+
+        small {
+            font-weight: 400;
+            font-size: 1.1rem;
+        }
+    }
+
+    .acc-dropdown__balance {
+        color: #333;
+    }
+
+    &__logout {
+        width: 100%;
+        padding: 1.2rem 1.6rem;
+        text-align: left;
+        border: 0;
+        border-top: 6px solid #f2f3f4;
+        background: #fff;
+        color: #333;
+        font-size: 1.4rem;
+        cursor: pointer;
+    }
+}
