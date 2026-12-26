@@ -18,6 +18,19 @@ import './header.scss';
 const FALLBACK_KES_PER_USD = 129.97;
 type DisplayCurrency = 'USD' | 'KSH';
 
+const parseBalanceValue = (value: unknown): number | null => {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value === 'string') {
+        const cleaned = value.replace(/,/g, '').trim();
+        if (!cleaned) return null;
+        const parsed = Number(cleaned);
+        return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+};
+
 const AppHeader = observer(() => {
     const { isDesktop } = useDevice();
     const { isAuthorizing, activeLoginid, setIsAuthorizing } = useApiBase();
@@ -44,10 +57,28 @@ const AppHeader = observer(() => {
 
     const handleLogout = useLogout();
 
-    const baseBalance = useMemo(() => {
-        const val = Number(activeAccount?.balance ?? client?.balance ?? 0);
-        return Number.isFinite(val) ? val : 0;
-    }, [activeAccount?.balance, client?.balance]);
+    const { baseBalance, hasValidBalance } = useMemo(() => {
+        const loginid = activeLoginid || client?.loginid;
+        const accountEntry =
+            loginid && client?.all_accounts_balance?.accounts
+                ? client.all_accounts_balance.accounts[loginid]
+                : undefined;
+
+        const candidates = [activeAccount?.balance, client?.balance, accountEntry?.balance];
+        for (const candidate of candidates) {
+            const parsed = parseBalanceValue(candidate);
+            if (parsed !== null) {
+                return { baseBalance: parsed, hasValidBalance: true };
+            }
+        }
+        return { baseBalance: 0, hasValidBalance: false };
+    }, [
+        activeAccount?.balance,
+        client?.balance,
+        client?.all_accounts_balance,
+        activeLoginid,
+        client?.loginid,
+    ]);
 
     const baseCurrency = useMemo(() => {
         const curr = String(activeAccount?.currency || client?.currency || 'USD').toUpperCase();
@@ -98,13 +129,14 @@ const AppHeader = observer(() => {
     }, []);
 
     useEffect(() => {
+        if (!hasValidBalance) return;
         setKshAmount(
             (displayCurrency === 'KSH' ? convertedBalance : convertedBalance * kesRate).toFixed(2)
         );
         setUsdAmount(
             (displayCurrency === 'USD' ? convertedBalance : convertedBalance / kesRate).toFixed(2)
         );
-    }, [convertedBalance, displayCurrency, kesRate]);
+    }, [hasValidBalance, convertedBalance, displayCurrency, kesRate]);
 
     useEffect(() => {
         if (activeDirection === 'ksh-to-usd') {
@@ -121,33 +153,44 @@ const AppHeader = observer(() => {
     }, [kesRate, kshAmount, usdAmount, activeDirection]);
 
     useEffect(() => {
-        const balanceEl = document.querySelector(
-            '.acc-info__balance, .account-switcher__balance, [data-testid="dt_balance"]'
-        ) as HTMLElement | null;
-        if (balanceEl && balanceEl.textContent !== formattedConvertedBalance) {
-            balanceEl.textContent = formattedConvertedBalance;
-        }
-    }, [formattedConvertedBalance, activeAccount?.balance, displayCurrency]);
+        if (!hasValidBalance) return;
 
-    const handleSelectKsh = () => {
+        const applyBalanceText = () => {
+            const balanceEl = document.querySelector(
+                '.acc-info__balance, .account-switcher__balance, [data-testid="dt_balance"]'
+            ) as HTMLElement | null;
+            if (balanceEl && balanceEl.textContent !== formattedConvertedBalance) {
+                balanceEl.textContent = formattedConvertedBalance;
+            }
+        };
+
+        applyBalanceText();
+        const observer = new MutationObserver(applyBalanceText);
+        const headerRoot = document.querySelector('.app-header, .deriv-header') || document.body;
+        observer.observe(headerRoot, { childList: true, subtree: true, characterData: true });
+
+        return () => observer.disconnect();
+    }, [hasValidBalance, formattedConvertedBalance]);
+
+    const handleSelectKsh = useCallback(() => {
         setDisplayCurrency('KSH');
         setActiveDirection('ksh-to-usd');
-    };
+    }, []);
 
-    const handleSelectUsd = () => {
+    const handleSelectUsd = useCallback(() => {
         setDisplayCurrency('USD');
         setActiveDirection('usd-to-ksh');
-    };
+    }, []);
 
-    const handleKshInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleKshInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         setActiveDirection('ksh-to-usd');
         setKshAmount(e.target.value);
-    };
+    }, []);
 
-    const handleUsdInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleUsdInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         setActiveDirection('usd-to-ksh');
         setUsdAmount(e.target.value);
-    };
+    }, []);
 
     useEffect(() => {
         if (!isOAuthPending) return;
@@ -231,14 +274,16 @@ const AppHeader = observer(() => {
                     >
                         KSH
                     </button>
-                    <input
-                        type='number'
-                        min='0'
-                        step='any'
-                        value={kshAmount}
-                        onChange={handleKshInput}
-                        aria-label='Amount in KSH'
-                    />
+                    {isDesktop && (
+                        <input
+                            type='number'
+                            min='0'
+                            step='any'
+                            value={kshAmount}
+                            onChange={handleKshInput}
+                            aria-label='Amount in KSH'
+                        />
+                    )}
                     <span className='mgh-converter__arrow' aria-hidden='true'>
                         ⇄
                     </span>
@@ -249,15 +294,19 @@ const AppHeader = observer(() => {
                     >
                         USD
                     </button>
-                    <input
-                        type='number'
-                        min='0'
-                        step='any'
-                        value={usdAmount}
-                        onChange={handleUsdInput}
-                        aria-label='Amount in USD'
-                    />
-                    <span className='mgh-converter__bal'>{formattedConvertedBalance}</span>
+                    {isDesktop && (
+                        <input
+                            type='number'
+                            min='0'
+                            step='any'
+                            value={usdAmount}
+                            onChange={handleUsdInput}
+                            aria-label='Amount in USD'
+                        />
+                    )}
+                    {isDesktop && hasValidBalance && (
+                        <span className='mgh-converter__bal'>{formattedConvertedBalance}</span>
+                    )}
                 </div>
 
                 <div className='mgh-social-wrap'>
@@ -266,8 +315,9 @@ const AppHeader = observer(() => {
                         className='mgh-social-trigger'
                         onClick={() => setShowSocials((prev) => !prev)}
                         aria-expanded={showSocials}
+                        aria-label='Call and Socials'
                     >
-                        📞 Call &amp; Socials
+                        {isDesktop ? '📞 Call & Socials' : '📞'}
                     </button>
 
                     {showSocials && (
@@ -324,10 +374,16 @@ const AppHeader = observer(() => {
         [
             kesRate,
             displayCurrency,
+            isDesktop,
             kshAmount,
             usdAmount,
+            hasValidBalance,
             formattedConvertedBalance,
             showSocials,
+            handleSelectKsh,
+            handleSelectUsd,
+            handleKshInput,
+            handleUsdInput,
         ]
     );
 
