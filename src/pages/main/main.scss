@@ -1134,6 +1134,55 @@ body[data-account-type='demo'] {
     }
 }
 
+/* Push account switcher / balance to the right side across mobile & desktop headers */
+.app-header,
+.deriv-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+}
+
+.app-header .deriv-wrapper--left,
+.deriv-header .deriv-wrapper--left,
+.app-header__left,
+.header__left {
+    display: flex !important;
+    align-items: center !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+}
+
+.app-header .deriv-wrapper--right,
+.deriv-header .deriv-wrapper--right,
+.app-header__right,
+.header__right,
+.auth-actions {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    margin-left: auto !important;
+    margin-inline-start: auto !important;
+    flex-shrink: 0 !important;
+}
+
+.app-header__logo,
+.app-header__logo-mark {
+    margin-right: auto !important;
+    margin-inline-end: auto !important;
+}
+
+#dt_core_account-info_acc-info,
+.acc-info,
+.acc-info--interactive,
+.account-info,
+.account-switcher {
+    margin-left: auto !important;
+    margin-inline-start: auto !important;
+    margin-right: 0.8rem !important;
+    margin-inline-end: 0.8rem !important;
+}
+
 @media (max-width: 768px) {
     .dashboard {
         max-width: 100%;
