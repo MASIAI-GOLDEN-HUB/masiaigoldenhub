@@ -124,7 +124,8 @@ class DBot {
                     } else {
                         const scratch_div_width = document.getElementById('scratch_div')?.offsetWidth;
                         const zoom_scale = scratch_div_width / window_width / 1.5;
-                        workspaceScale = zoom_scale;
+                        // Keep block text readable on smaller screens
+                        workspaceScale = Math.max(zoom_scale || 0, 0.7);
                     }
                 }
                 const el_scratch_div = document.getElementById('scratch_div');

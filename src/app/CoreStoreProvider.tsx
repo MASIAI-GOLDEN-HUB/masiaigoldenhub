@@ -26,7 +26,6 @@ const CoreStoreProvider: React.FC<{ children: React.ReactNode }> = observer(({ c
     const currentDomain = useMemo(() => '.' + window.location.hostname.split('.').slice(-2).join('.'), []);
     const { isAuthorizing, isAuthorized, connectionStatus, accountList, activeLoginid } = useApiBase();
 
-    const appInitialization = useRef(false);
     const accountInitialization = useRef(false);
     const timeInterval = useRef<NodeJS.Timeout | null>(null);
     const msg_listener = useRef<{ unsubscribe: () => void } | null>(null);
@@ -94,9 +93,8 @@ const CoreStoreProvider: React.FC<{ children: React.ReactNode }> = observer(({ c
             timeInterval.current = null;
         }
 
-        if (client && !appInitialization.current) {
+        if (client) {
             if (!api_base?.api) return;
-            appInitialization.current = true;
 
             // Initial time update
             updateServerTime();

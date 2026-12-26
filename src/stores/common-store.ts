@@ -53,11 +53,16 @@ export default class CommonStore {
             clearInterval(this.update_time_interval);
         }
 
-        this.update_time_interval = setInterval(() => this.updateServerTime(), UPDATE_TIME_INTERVAL);
+        // Measure real elapsed time, because browsers slow timers down in background tabs
+        const synced_at = Date.now();
+        this.update_time_interval = setInterval(
+            () => this.updateServerTime(time, Date.now() - synced_at),
+            UPDATE_TIME_INTERVAL
+        );
     };
 
-    updateServerTime = () => {
-        this.server_time = moment(this.server_time).add(UPDATE_TIME_INTERVAL, 'milliseconds');
+    updateServerTime = (synced_time: moment.Moment, elapsed_ms: number) => {
+        this.server_time = moment(synced_time).add(elapsed_ms, 'milliseconds');
     };
 
     setSocketOpened = (opened: boolean) => {
