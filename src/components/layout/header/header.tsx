@@ -322,7 +322,6 @@ const AppHeader = observer(() => {
 
                     {showSocials && (
                         <div className='mgh-social-popover'>
-                            <div className='mgh-social-popover__title'>Masiai Golden Hub — Contact</div>
                             <a href='tel:+254768233459' className='mgh-social-link'>
                                 📞 Call / Direct: +254768233459
                             </a>
