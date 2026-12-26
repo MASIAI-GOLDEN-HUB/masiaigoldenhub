@@ -38,6 +38,7 @@ import {
 import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
 import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
+import TradingBots from '../../components/trading-bots';
 import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
@@ -391,7 +392,7 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-free-bots'
                             >
-                                <PlaceholderTab title='Free Bots' />
+                                <TradingBots onLoaded={() => handleTabChange(BOT_BUILDER)} />
                             </div>
 
                             <div
