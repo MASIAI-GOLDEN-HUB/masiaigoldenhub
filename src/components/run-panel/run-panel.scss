@@ -137,8 +137,8 @@
         .dc-tabs {
             &__item {
                 overflow: hidden;
-                text-overflow: ellipsis;
-                padding: 0 0.2rem;
+                overflow: visible;
+                padding: 0;
             }
         }
     }

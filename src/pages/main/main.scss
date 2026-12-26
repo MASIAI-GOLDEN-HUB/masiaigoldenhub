@@ -1189,3 +1189,18 @@ body[data-account-type='demo'] {
         overflow-x: hidden;
     }
 }
+
+/* Wide screens: put the Run bar in the empty part of the toolbar row, so it doesn't cover the tabs */
+@media (min-width: 1200px) {
+    .main__run-strategy-wrapper--bot-builder {
+        top: 6.7rem;
+    }
+}
+
+/* Narrow screens: keep the page tabs underneath the open run panel */
+body:has(.run-panel__container--mobile) .main .main__container {
+    .dc-tabs__list,
+    .dc-tabs__item {
+        z-index: auto;
+    }
+}

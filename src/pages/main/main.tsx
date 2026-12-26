@@ -286,6 +286,20 @@ const AppWrapper = observer(() => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [active_tab, is_drawer_open]);
 
+    // After switching between the narrow and wide layouts, move blocks out from behind the blocks menu
+    React.useEffect(() => {
+        if (!isDesktop || active_tab !== BOT_BUILDER) return undefined;
+        const timer = setTimeout(() => {
+            const workspace = window.Blockly?.derivWorkspace;
+            const menu = document.querySelector('.db-toolbox')?.getBoundingClientRect();
+            const blocks = workspace?.getCanvas()?.getBoundingClientRect();
+            if (!menu || !blocks?.width) return;
+            const hidden_width = menu.right + 16 - blocks.left;
+            if (hidden_width > 0) workspace.scroll(workspace.scrollX + hidden_width, workspace.scrollY);
+        }, 800);
+        return () => clearTimeout(timer);
+    }, [isDesktop, active_tab]);
+
     useEffect(() => {
         let timer: ReturnType<typeof setTimeout>;
         if (dashboard_strategies.length > 0) {
@@ -498,7 +512,11 @@ const AppWrapper = observer(() => {
                 </div>
             </div>
             <DesktopWrapper>
-                <div className='main__run-strategy-wrapper'>
+                <div
+                    className={classNames('main__run-strategy-wrapper', {
+                        'main__run-strategy-wrapper--bot-builder': active_tab === BOT_BUILDER,
+                    })}
+                >
                     <RunStrategy />
                     <RunPanel />
                 </div>
