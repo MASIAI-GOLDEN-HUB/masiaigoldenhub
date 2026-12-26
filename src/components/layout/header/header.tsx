@@ -16,6 +16,8 @@ import MenuItems from './menu-items';
 import MobileMenu from './mobile-menu';
 import './header.scss';
 
+const FALLBACK_KES_PER_USD = 129.97;
+
 const AppHeader = observer(() => {
     const { isDesktop } = useDevice();
     const { isAuthorizing, activeLoginid, setIsAuthorizing, authData } = useApiBase();
@@ -23,10 +25,13 @@ const AppHeader = observer(() => {
     const [authTimeout, setAuthTimeout] = useState(false);
     const is_account_regenerating = client?.is_account_regenerating || false;
 
-    // Detect OAuth callback on mount (before App.tsx cleans up the URL).
-    // When ?code=...&state=... is present the full auth flow can take 7-15 s
-    // (token exchange → accounts fetch → OTP → WebSocket auth), so we must
-    // suppress the short fallback timeout and keep the spinner throughout.
+    // Automatic KSH <-> USD converter state
+    const [kesRate, setKesRate] = useState<number>(FALLBACK_KES_PER_USD);
+    const [kshAmount, setKshAmount] = useState<string>('1000');
+    const [usdAmount, setUsdAmount] = useState<string>((1000 / FALLBACK_KES_PER_USD).toFixed(2));
+    const [activeDirection, setActiveDirection] = useState<'ksh-to-usd' | 'usd-to-ksh'>('ksh-to-usd');
+    const [showSocials, setShowSocials] = useState<boolean>(false);
+
     const [isOAuthPending, setIsOAuthPending] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         return Boolean(params.get('code') && params.get('state'));
@@ -39,8 +44,57 @@ const AppHeader = observer(() => {
 
     const handleLogout = useLogout();
 
-    // Clear OAuth-pending flag once the account is set (auth succeeded)
-    // or after a generous timeout in case something goes wrong.
+    // Fetch live USD -> KES rate automatically on mount and refresh every 15 minutes
+    useEffect(() => {
+        let isMounted = true;
+
+        const syncRate = async () => {
+            try {
+                const response = await fetch('https://open.er-api.com/v6/latest/USD');
+                const payload = await response.json();
+                const liveKes = Number(payload?.rates?.KES);
+                if (isMounted && Number.isFinite(liveKes) && liveKes > 0) {
+                    setKesRate(liveKes);
+                }
+            } catch {
+                // Keep current/fallback rate when offline or rate-limited
+            }
+        };
+
+        syncRate();
+        const interval = window.setInterval(syncRate, 15 * 60 * 1000);
+
+        return () => {
+            isMounted = false;
+            window.clearInterval(interval);
+        };
+    }, []);
+
+    // Automatically recalculate whenever rate or the edited currency changes
+    useEffect(() => {
+        if (activeDirection === 'ksh-to-usd') {
+            const parsedKsh = parseFloat(kshAmount);
+            setUsdAmount(
+                Number.isFinite(parsedKsh) && parsedKsh >= 0 ? (parsedKsh / kesRate).toFixed(2) : '0.00'
+            );
+        } else {
+            const parsedUsd = parseFloat(usdAmount);
+            setKshAmount(
+                Number.isFinite(parsedUsd) && parsedUsd >= 0 ? (parsedUsd * kesRate).toFixed(2) : '0.00'
+            );
+        }
+    }, [kesRate, kshAmount, usdAmount, activeDirection]);
+
+    const handleKshInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setActiveDirection('ksh-to-usd');
+        setKshAmount(e.target.value);
+    };
+
+    const handleUsdInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setActiveDirection('usd-to-ksh');
+        setUsdAmount(e.target.value);
+    };
+
     useEffect(() => {
         if (!isOAuthPending) return;
 
@@ -49,12 +103,10 @@ const AppHeader = observer(() => {
             return;
         }
 
-        // Safety net: give up after 30 s and let the normal flow decide
         const timer = setTimeout(() => setIsOAuthPending(false), 30_000);
         return () => clearTimeout(timer);
     }, [isOAuthPending, activeLoginid]);
 
-    // Handle direct URL access with legacy token param
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const account_id = urlParams.get('account_id');
@@ -63,8 +115,6 @@ const AppHeader = observer(() => {
         }
     }, [setIsAuthorizing]);
 
-    // Fallback timeout: show login button if auth never resolves.
-    // Suppressed during the OAuth callback flow (isOAuthPending = true).
     useEffect(() => {
         if (isOAuthPending) return;
 
@@ -101,14 +151,10 @@ const AppHeader = observer(() => {
 
     const handleLogin = useCallback(async () => {
         try {
-            // Set authorizing state immediately when login is clicked
             setIsAuthorizing(true);
-
-            // Generate OAuth URL with CSRF token and PKCE parameters
             const oauthUrl = await generateOAuthURL();
 
             if (oauthUrl) {
-                // Redirect to OAuth URL
                 window.location.replace(oauthUrl);
             } else {
                 console.error('Failed to generate OAuth URL');
@@ -116,7 +162,6 @@ const AppHeader = observer(() => {
             }
         } catch (error) {
             console.error('Login redirection failed:', error);
-            // Reset authorizing state if redirection fails
             setIsAuthorizing(false);
         }
     }, [setIsAuthorizing]);
@@ -130,12 +175,105 @@ const AppHeader = observer(() => {
         navigateToTransfer(transferCurrency);
     }, [authData?.currency]);
 
+    const renderHeaderTools = useCallback(
+        () => (
+            <div className='mgh-header-tools'>
+                <div className='mgh-converter' title={`Rate: 1 USD = ${kesRate.toFixed(2)} KSH`}>
+                    <label className='mgh-converter__field'>
+                        <span>KSH</span>
+                        <input
+                            type='number'
+                            min='0'
+                            step='any'
+                            value={kshAmount}
+                            onChange={handleKshInput}
+                            aria-label='Amount in KSH'
+                        />
+                    </label>
+                    <span className='mgh-converter__arrow' aria-hidden='true'>
+                        ⇄
+                    </span>
+                    <label className='mgh-converter__field'>
+                        <span>USD</span>
+                        <input
+                            type='number'
+                            min='0'
+                            step='any'
+                            value={usdAmount}
+                            onChange={handleUsdInput}
+                            aria-label='Amount in USD'
+                        />
+                    </label>
+                </div>
+
+                <div className='mgh-social-wrap'>
+                    <button
+                        type='button'
+                        className='mgh-social-trigger'
+                        onClick={() => setShowSocials((prev) => !prev)}
+                        aria-expanded={showSocials}
+                    >
+                        Call &amp; Socials
+                    </button>
+
+                    {showSocials && (
+                        <div className='mgh-social-popover'>
+                            <div className='mgh-social-popover__title'>Masiai Golden Hub</div>
+                            <a href='tel:+254768233459' className='mgh-social-link'>
+                                📞 Call: +254768233459
+                            </a>
+                            <a
+                                href='https://wa.me/254768233459'
+                                target='_blank'
+                                rel='noreferrer'
+                                className='mgh-social-link'
+                            >
+                                💬 WhatsApp
+                            </a>
+                            <a
+                                href='https://t.me/YOUR_TELEGRAM_HANDLE'
+                                target='_blank'
+                                rel='noreferrer'
+                                className='mgh-social-link'
+                            >
+                                ✈️ Telegram
+                            </a>
+                            <a
+                                href='https://youtube.com/@YOUR_YOUTUBE_HANDLE'
+                                target='_blank'
+                                rel='noreferrer'
+                                className='mgh-social-link'
+                            >
+                                ▶️ YouTube
+                            </a>
+                            <a
+                                href='https://instagram.com/YOUR_INSTAGRAM_HANDLE'
+                                target='_blank'
+                                rel='noreferrer'
+                                className='mgh-social-link'
+                            >
+                                📷 Instagram
+                            </a>
+                            <a
+                                href='https://facebook.com/YOUR_FACEBOOK_HANDLE'
+                                target='_blank'
+                                rel='noreferrer'
+                                className='mgh-social-link'
+                            >
+                                📘 Facebook
+                            </a>
+                        </div>
+                    )}
+                </div>
+            </div>
+        ),
+        [kesRate, kshAmount, usdAmount, showSocials]
+    );
+
     const renderAccountSection = useCallback(
         (position: 'left' | 'right' = 'right') => {
-            // Show account switcher and logout when user is fully authenticated
             if (activeLoginid && !is_account_regenerating) {
                 if (position === 'left' && !isDesktop) {
-                    // For mobile left section - only account switcher
                     return (
                         <div className='auth-actions'>
                             <div className='account-info'>
@@ -144,9 +282,9 @@ const AppHeader = observer(() => {
                         </div>
                     );
                 } else if (position === 'right') {
-                    // For right section - transfer button (and account switcher on desktop)
                     return (
                         <div className='auth-actions'>
+                            {isDesktop && renderHeaderTools()}
                             {isDesktop && (
                                 <div className='account-info'>
                                     <AccountSwitcher activeAccount={activeAccount} />
@@ -162,19 +300,15 @@ const AppHeader = observer(() => {
                         </div>
                     );
                 }
-            }
-            // Show login button only when fully settled (not during OAuth flow)
-            else if (
+            } else if (
                 position === 'right' &&
                 !isOAuthPending &&
                 ((!is_account_regenerating && !isAuthorizing && !activeLoginid) || authTimeout)
             ) {
-                // Disable auth buttons until the OAuth app id is configured, so the
-                // click handlers (which would otherwise log "Failed to generate OAuth
-                // URL") never fire. The env-not-set toast explains why.
                 const isAuthConfigured = Boolean(process.env.NEXT_PUBLIC_DERIV_APP_ID);
                 return (
                     <div className='auth-actions'>
+                        {isDesktop && renderHeaderTools()}
                         <Button tertiary disabled={!isAuthConfigured} onClick={handleLogin}>
                             <Localize i18n_default_text='Log in' />
                         </Button>
@@ -183,11 +317,10 @@ const AppHeader = observer(() => {
                         </Button>
                     </div>
                 );
-            }
-            // Default: Show spinner during loading states or when authorizing
-            else if (position === 'right') {
+            } else if (position === 'right') {
                 return (
                     <div className='auth-actions auth-actions--loading'>
+                        {isDesktop && renderHeaderTools()}
                         <svg
                             className='auth-actions__spinner'
                             viewBox='0 0 24 24'
@@ -224,6 +357,7 @@ const AppHeader = observer(() => {
             handleLogin,
             handleSignup,
             handleTransfer,
+            renderHeaderTools,
         ]
     );
 
