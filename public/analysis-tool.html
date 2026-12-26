@@ -29,6 +29,10 @@ select,input{width:100%;padding:10px;margin-top:4px;font:inherit;background:var(
 .hist{display:flex;gap:6px;flex-wrap:wrap}
 .hist b{width:26px;height:26px;border-radius:50%;display:grid;place-content:center;color:#fff;font-size:12px}
 p{color:var(--mut);font-size:13px}
+.wrap{position:relative;padding-top:18px}
+.digits{row-gap:22px}
+#cursor{position:absolute;left:0;top:0;width:0;height:0;border:10px solid transparent;border-top:14px solid #00bcea;border-bottom:0;filter:drop-shadow(0 0 4px #00bcea);transition:transform .3s ease}
+@media(prefers-reduced-motion:reduce){#cursor{transition:none}}
 </style>
 </head>
 <body>
@@ -40,7 +44,7 @@ p{color:var(--mut);font-size:13px}
 <p id="status" role="status">Connecting…</p>
 
 <h2>Digit distribution</h2>
-<div class="digits" id="digits"></div>
+<div class="wrap"><div class="digits" id="digits"></div><div id="cursor" aria-hidden="true" hidden></div></div>
 <p>Green: most frequent. Blue: second. Orange: second least. Red: least. Gold ring: current digit.</p>
 
 <h2>Even/Odd</h2>
@@ -102,6 +106,7 @@ function render(){
   const cur=ds[total-1];
   if(total){$('price').textContent=ticks[total-1].toFixed(dp);$('last').textContent=cur;}
   $('digits').innerHTML=count.map((n,i)=>`<div class="d ${total?cls[i]||'':''} ${i===cur?'c':''}">${i}<small>${total?(n/total*100).toFixed(1):'0.0'}%</small></div>`).join('');
+  moveCursor();
   const even=ds.filter(x=>x%2===0).length;
   cards('eo',[['Even',even,'--g'],['Odd',total-even,'--r']],total);
   hist('eoh',ds,x=>x%2?['O','#dc2626']:['E','#079669']);
@@ -110,6 +115,12 @@ function render(){
   cards('ou',[['Under',u,'--g'],['Equal',q,'--mut'],['Over',total-u-q,'--r']],total);
   hist('ouh',ds,x=>x<k?['U','#079669']:x>k?['O','#dc2626']:['=','#667085']);
 }
+function moveCursor(){
+  const el=document.querySelector('.d.c'),c=$('cursor');
+  c.hidden=!el||!el.offsetWidth;
+  if(!c.hidden)c.style.transform=`translate(${el.offsetLeft+el.offsetWidth/2-10}px,${el.offsetTop-20}px)`;
+}
+new ResizeObserver(moveCursor).observe($('digits'));
 $('market').onchange=connect;
 $('barrier').onchange=render;
 $('size').onchange=()=>{size=Math.min(5000,Math.max(50,Math.round($('size').value)||1000));$('size').value=size;connect();};
