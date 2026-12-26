@@ -60,12 +60,15 @@ const AccountSwitcher = observer(({ activeAccount }: TAccountSwitcher) => {
             .map(account => ({
                 loginid: account.loginid,
                 currency: account.currency,
-                balance: addComma(Number(account.balance ?? 0).toFixed(getDecimalPlaces(account.currency))),
+                balance:
+                    account.loginid === activeLoginid && activeAccount?.balance !== undefined
+                        ? activeAccount.balance
+                        : addComma(Number(account.balance ?? 0).toFixed(getDecimalPlaces(account.currency))),
                 isVirtual: isDemoAccount(account.loginid),
                 isActive: account.loginid === activeLoginid,
             }))
             .sort((a, b) => (a.isActive ? -1 : b.isActive ? 1 : 0));
-    }, [accountList, activeLoginid]);
+    }, [accountList, activeLoginid, activeAccount?.balance]);
 
     if (!activeAccount) return null;
 

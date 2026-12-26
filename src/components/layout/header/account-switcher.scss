@@ -861,3 +861,9 @@
         cursor: pointer;
     }
 }
+
+/* Keep the open switcher above the tab bar */
+.app-header:has(.acc-dropdown) {
+    position: relative;
+    z-index: 1300;
+}
