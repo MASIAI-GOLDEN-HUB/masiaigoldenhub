@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { observer } from 'mobx-react-lite';
 import { generateOAuthURL } from '@/components/shared';
@@ -16,6 +16,7 @@ import MobileMenu from './mobile-menu';
 import './header.scss';
 
 const FALLBACK_KES_PER_USD = 129.97;
+type DisplayCurrency = 'USD' | 'KSH';
 
 const AppHeader = observer(() => {
     const { isDesktop } = useDevice();
@@ -24,8 +25,8 @@ const AppHeader = observer(() => {
     const [authTimeout, setAuthTimeout] = useState(false);
     const is_account_regenerating = client?.is_account_regenerating || false;
 
-    // Automatic KSH <-> USD converter state
     const [kesRate, setKesRate] = useState<number>(FALLBACK_KES_PER_USD);
+    const [displayCurrency, setDisplayCurrency] = useState<DisplayCurrency>('USD');
     const [kshAmount, setKshAmount] = useState<string>('1000');
     const [usdAmount, setUsdAmount] = useState<string>((1000 / FALLBACK_KES_PER_USD).toFixed(2));
     const [activeDirection, setActiveDirection] = useState<'ksh-to-usd' | 'usd-to-ksh'>('ksh-to-usd');
@@ -43,7 +44,34 @@ const AppHeader = observer(() => {
 
     const handleLogout = useLogout();
 
-    // Fetch live USD -> KES rate automatically on mount and refresh every 15 minutes
+    const baseBalance = useMemo(() => {
+        const val = Number(activeAccount?.balance ?? client?.balance ?? 0);
+        return Number.isFinite(val) ? val : 0;
+    }, [activeAccount?.balance, client?.balance]);
+
+    const baseCurrency = useMemo(() => {
+        const curr = String(activeAccount?.currency || client?.currency || 'USD').toUpperCase();
+        return curr === 'KES' || curr === 'KSH' ? 'KSH' : 'USD';
+    }, [activeAccount?.currency, client?.currency]);
+
+    const convertedBalance = useMemo(() => {
+        if (displayCurrency === baseCurrency) {
+            return baseBalance;
+        }
+        if (baseCurrency === 'USD' && displayCurrency === 'KSH') {
+            return baseBalance * kesRate;
+        }
+        return kesRate > 0 ? baseBalance / kesRate : 0;
+    }, [baseBalance, baseCurrency, displayCurrency, kesRate]);
+
+    const formattedConvertedBalance = useMemo(() => {
+        const amountStr = convertedBalance.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+        return `${amountStr} ${displayCurrency}`;
+    }, [convertedBalance, displayCurrency]);
+
     useEffect(() => {
         let isMounted = true;
 
@@ -69,7 +97,15 @@ const AppHeader = observer(() => {
         };
     }, []);
 
-    // Automatically recalculate whenever rate or the edited currency changes
+    useEffect(() => {
+        setKshAmount(
+            (displayCurrency === 'KSH' ? convertedBalance : convertedBalance * kesRate).toFixed(2)
+        );
+        setUsdAmount(
+            (displayCurrency === 'USD' ? convertedBalance : convertedBalance / kesRate).toFixed(2)
+        );
+    }, [convertedBalance, displayCurrency, kesRate]);
+
     useEffect(() => {
         if (activeDirection === 'ksh-to-usd') {
             const parsedKsh = parseFloat(kshAmount);
@@ -83,6 +119,25 @@ const AppHeader = observer(() => {
             );
         }
     }, [kesRate, kshAmount, usdAmount, activeDirection]);
+
+    useEffect(() => {
+        const balanceEl = document.querySelector(
+            '.acc-info__balance, .account-switcher__balance, [data-testid="dt_balance"]'
+        ) as HTMLElement | null;
+        if (balanceEl && balanceEl.textContent !== formattedConvertedBalance) {
+            balanceEl.textContent = formattedConvertedBalance;
+        }
+    }, [formattedConvertedBalance, activeAccount?.balance, displayCurrency]);
+
+    const handleSelectKsh = () => {
+        setDisplayCurrency('KSH');
+        setActiveDirection('ksh-to-usd');
+    };
+
+    const handleSelectUsd = () => {
+        setDisplayCurrency('USD');
+        setActiveDirection('usd-to-ksh');
+    };
 
     const handleKshInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         setActiveDirection('ksh-to-usd');
@@ -165,35 +220,44 @@ const AppHeader = observer(() => {
         }
     }, [setIsAuthorizing]);
 
-    const renderHeaderTools = useCallback(
+    const renderLeftConverter = useCallback(
         () => (
-            <div className='mgh-header-tools'>
+            <div className='mgh-header-tools mgh-header-tools--left'>
                 <div className='mgh-converter' title={`Rate: 1 USD = ${kesRate.toFixed(2)} KSH`}>
-                    <label className='mgh-converter__field'>
-                        <span>KSH</span>
-                        <input
-                            type='number'
-                            min='0'
-                            step='any'
-                            value={kshAmount}
-                            onChange={handleKshInput}
-                            aria-label='Amount in KSH'
-                        />
-                    </label>
+                    <button
+                        type='button'
+                        className={clsx('mgh-curr-btn', { 'is-active': displayCurrency === 'KSH' })}
+                        onClick={handleSelectKsh}
+                    >
+                        KSH
+                    </button>
+                    <input
+                        type='number'
+                        min='0'
+                        step='any'
+                        value={kshAmount}
+                        onChange={handleKshInput}
+                        aria-label='Amount in KSH'
+                    />
                     <span className='mgh-converter__arrow' aria-hidden='true'>
                         ⇄
                     </span>
-                    <label className='mgh-converter__field'>
-                        <span>USD</span>
-                        <input
-                            type='number'
-                            min='0'
-                            step='any'
-                            value={usdAmount}
-                            onChange={handleUsdInput}
-                            aria-label='Amount in USD'
-                        />
-                    </label>
+                    <button
+                        type='button'
+                        className={clsx('mgh-curr-btn', { 'is-active': displayCurrency === 'USD' })}
+                        onClick={handleSelectUsd}
+                    >
+                        USD
+                    </button>
+                    <input
+                        type='number'
+                        min='0'
+                        step='any'
+                        value={usdAmount}
+                        onChange={handleUsdInput}
+                        aria-label='Amount in USD'
+                    />
+                    <span className='mgh-converter__bal'>{formattedConvertedBalance}</span>
                 </div>
 
                 <div className='mgh-social-wrap'>
@@ -203,14 +267,14 @@ const AppHeader = observer(() => {
                         onClick={() => setShowSocials((prev) => !prev)}
                         aria-expanded={showSocials}
                     >
-                        Call &amp; Socials
+                        📞 Call &amp; Socials
                     </button>
 
                     {showSocials && (
                         <div className='mgh-social-popover'>
-                            <div className='mgh-social-popover__title'>Masiai Golden Hub</div>
+                            <div className='mgh-social-popover__title'>Masiai Golden Hub — Contact</div>
                             <a href='tel:+254768233459' className='mgh-social-link'>
-                                📞 Call: +254768233459
+                                📞 Call / Direct: +254768233459
                             </a>
                             <a
                                 href='https://wa.me/254768233459'
@@ -257,7 +321,14 @@ const AppHeader = observer(() => {
                 </div>
             </div>
         ),
-        [kesRate, kshAmount, usdAmount, showSocials]
+        [
+            kesRate,
+            displayCurrency,
+            kshAmount,
+            usdAmount,
+            formattedConvertedBalance,
+            showSocials,
+        ]
     );
 
     const renderAccountSection = useCallback(
@@ -269,7 +340,6 @@ const AppHeader = observer(() => {
             if (activeLoginid && !is_account_regenerating) {
                 return (
                     <div className='auth-actions'>
-                        {renderHeaderTools()}
                         <div className='account-info'>
                             <AccountSwitcher activeAccount={activeAccount} />
                         </div>
@@ -282,7 +352,6 @@ const AppHeader = observer(() => {
                 const isAuthConfigured = Boolean(process.env.NEXT_PUBLIC_DERIV_APP_ID);
                 return (
                     <div className='auth-actions'>
-                        {renderHeaderTools()}
                         <Button tertiary disabled={!isAuthConfigured} onClick={handleLogin}>
                             <Localize i18n_default_text='Log in' />
                         </Button>
@@ -294,7 +363,6 @@ const AppHeader = observer(() => {
             } else {
                 return (
                     <div className='auth-actions auth-actions--loading'>
-                        {renderHeaderTools()}
                         <svg
                             className='auth-actions__spinner'
                             viewBox='0 0 24 24'
@@ -325,7 +393,6 @@ const AppHeader = observer(() => {
             isOAuthPending,
             handleLogin,
             handleSignup,
-            renderHeaderTools,
         ]
     );
 
@@ -342,6 +409,7 @@ const AppHeader = observer(() => {
                 <Wrapper variant='left'>
                     <MobileMenu onLogout={handleLogout} />
                     <AppLogo />
+                    {renderLeftConverter()}
                     {isDesktop && <MenuItems />}
                 </Wrapper>
                 <Wrapper variant='right'>
