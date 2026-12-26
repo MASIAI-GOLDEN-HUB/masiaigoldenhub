@@ -24,6 +24,15 @@ interface RawAmountMeta {
     space: string;
 }
 
+interface ElementSplitMeta {
+    amountNode: Text;
+    currNode: Text | null;
+    amount: number;
+    curr: DisplayCurrency;
+    sign: string;
+    space: string;
+}
+
 const parseBalanceValue = (value: unknown): number | null => {
     if (typeof value === 'number') {
         return Number.isFinite(value) ? value : null;
@@ -44,6 +53,8 @@ const formatCurrencyNumber = (amount: number): string =>
     });
 
 const CURRENCY_AMOUNT_REGEX = /([+-]?\d[\d,]*(?:\.\d+)?)(\s*)(USD|KES|KSH)\b/gi;
+const SINGLE_AMOUNT_RE = /^([+-]?\d[\d,]*(?:\.\d+)?)$/;
+const CURRENCY_CODE_RE = /^(USD|KES|KSH)$/i;
 const SKIPPED_PARENT_TAGS = new Set([
     'SCRIPT',
     'STYLE',
@@ -56,6 +67,9 @@ const SKIPPED_PARENT_TAGS = new Set([
     'CODE',
     'PRE',
 ]);
+
+const normalizeCurrency = (raw: string): DisplayCurrency =>
+    raw.toUpperCase() === 'KES' || raw.toUpperCase() === 'KSH' ? 'KSH' : 'USD';
 
 const AppHeader = observer(() => {
     const { isDesktop } = useDevice();
@@ -155,8 +169,9 @@ const AppHeader = observer(() => {
     useEffect(() => {
         let isSyncingDom = false;
         const textNodeMeta = new WeakMap<Text, RawAmountMeta[]>();
+        const splitElementMeta = new WeakMap<HTMLElement, ElementSplitMeta>();
 
-        const convertTextNode = (node: Text) => {
+        const convertSingleTextNode = (node: Text) => {
             const parentEl = node.parentElement;
             if (!parentEl || SKIPPED_PARENT_TAGS.has(parentEl.tagName)) return;
             if (parentEl.closest('.mgh-header-tools')) return;
@@ -173,8 +188,7 @@ const AppHeader = observer(() => {
                 for (const match of matches) {
                     const rawNum = parseBalanceValue(match[1]);
                     if (rawNum === null) continue;
-                    const unit = match[3].toUpperCase();
-                    const curr: DisplayCurrency = unit === 'KES' || unit === 'KSH' ? 'KSH' : 'USD';
+                    const curr = normalizeCurrency(match[3]);
                     const sign = match[1].startsWith('+')
                         ? '+'
                         : match[1].startsWith('-')
@@ -207,6 +221,66 @@ const AppHeader = observer(() => {
             }
         };
 
+        const convertSplitElements = () => {
+            const elements = Array.from(
+                document.querySelectorAll('td, div, span, p, strong, b') as NodeListOf<HTMLElement>
+            );
+
+            for (const el of elements) {
+                if (SKIPPED_PARENT_TAGS.has(el.tagName)) continue;
+                if (el.closest('.mgh-header-tools')) continue;
+
+                let meta = splitElementMeta.get(el);
+                if (!meta) {
+                    const textParts: Array<{ node: Text; text: string }> = [];
+                    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                    let n = walker.nextNode();
+                    while (n) {
+                        const txt = (n.nodeValue || '').trim();
+                        if (txt) {
+                            textParts.push({ node: n as Text, text: txt });
+                        }
+                        n = walker.nextNode();
+                    }
+
+                    if (textParts.length >= 2 && textParts.length <= 4) {
+                        const amountIdx = textParts.findIndex((p) => SINGLE_AMOUNT_RE.test(p.text));
+                        const currIdx = textParts.findIndex((p) => CURRENCY_CODE_RE.test(p.text));
+                        if (amountIdx !== -1 && currIdx !== -1 && amountIdx !== currIdx) {
+                            const rawNum = parseBalanceValue(textParts[amountIdx].text);
+                            if (rawNum !== null) {
+                                const sign = textParts[amountIdx].text.startsWith('+')
+                                    ? '+'
+                                    : textParts[amountIdx].text.startsWith('-')
+                                      ? '-'
+                                      : '';
+                                meta = {
+                                    amountNode: textParts[amountIdx].node,
+                                    currNode: textParts[currIdx].node,
+                                    amount: Math.abs(rawNum),
+                                    curr: normalizeCurrency(textParts[currIdx].text),
+                                    sign,
+                                    space: '',
+                                };
+                                splitElementMeta.set(el, meta);
+                            }
+                        }
+                    }
+                }
+
+                if (meta) {
+                    const converted = convertAmount(meta.amount, meta.curr, displayCurrency);
+                    const nextNumStr = `${meta.sign}${formatCurrencyNumber(Math.abs(converted))}`;
+                    if (meta.amountNode.nodeValue !== nextNumStr) {
+                        meta.amountNode.nodeValue = nextNumStr;
+                    }
+                    if (meta.currNode && meta.currNode.nodeValue !== displayCurrency) {
+                        meta.currNode.nodeValue = displayCurrency;
+                    }
+                }
+            }
+        };
+
         const applyConversions = () => {
             if (isSyncingDom) return;
             isSyncingDom = true;
@@ -224,9 +298,11 @@ const AppHeader = observer(() => {
                 const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
                 let currentNode = walker.nextNode();
                 while (currentNode) {
-                    convertTextNode(currentNode as Text);
+                    convertSingleTextNode(currentNode as Text);
                     currentNode = walker.nextNode();
                 }
+
+                convertSplitElements();
             } finally {
                 isSyncingDom = false;
             }
