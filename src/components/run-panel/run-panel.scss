@@ -451,3 +451,27 @@
         }
     }
 }
+
+/* Desktop: the tab area shrinks to fit, so all the totals stay visible on short laptop screens */
+.run-panel__container {
+    .run-panel__content > .dc-tabs {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+
+        > .dc-tabs__content {
+            flex: 1;
+            min-height: 0;
+        }
+
+        .run-panel-tab__content {
+            height: 100%;
+            min-height: 0;
+        }
+    }
+
+    .run-panel__content > .run-panel__stat {
+        flex-shrink: 0;
+    }
+}
