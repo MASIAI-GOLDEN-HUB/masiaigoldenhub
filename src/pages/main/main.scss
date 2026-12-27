@@ -1205,12 +1205,23 @@ body:has(.run-panel__container--mobile) .main .main__container {
     }
 }
 
-/* Hide the tab scrollbar (swiping still works) */
-.main .main__container .dc-tabs__list {
-    scrollbar-width: none !important;
+/* Phones: hide the tab scrollbar (swiping still works) */
+@media (max-width: 768px) {
+    .main .main__container .dc-tabs__list {
+        scrollbar-width: none !important;
 
-    &::-webkit-scrollbar {
-        display: none !important;
+        &::-webkit-scrollbar {
+            display: none !important;
+        }
+    }
+}
+
+/* Desktop: thin dark scrollbar, and tabs stop before the Run/Stop panel */
+@media (min-width: 769px) {
+    .main .main__container .dc-tabs__list {
+        max-width: calc(100% - 300px) !important;
+        scrollbar-width: thin;
+        scrollbar-color: rgb(133 147 164 / 50%) transparent;
     }
 }
 
