@@ -429,7 +429,7 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-bulk-trader'
                             >
-                                <div style={{ width: 'calc(100vw - 24px)', height: 'calc(100vh - 150px)', overflowY: 'auto', paddingBottom: 120 }}>
+                                <div style={{ width: isDesktop && is_drawer_open ? 'calc(100vw - 390px)' : 'calc(100vw - 24px)', height: 'calc(100vh - 150px)', overflowY: 'auto', paddingBottom: 120 }}>
                                     {active_tab === hash.indexOf('bulk_trader') ? <BulkTrader /> : null}
                                 </div>
                             </div>
@@ -541,7 +541,8 @@ const AppWrapper = observer(() => {
             <DesktopWrapper>
                 <div
                     className={classNames('main__run-strategy-wrapper', {
-                        'main__run-strategy-wrapper--dashboard': active_tab === DBOT_TABS.DASHBOARD,
+                        'main__run-strategy-wrapper--dashboard':
+                            active_tab === DBOT_TABS.DASHBOARD || active_tab === hash.indexOf('bulk_trader'),
                         'main__run-strategy-wrapper--bot-builder': active_tab === BOT_BUILDER,
                     })}
                 >
