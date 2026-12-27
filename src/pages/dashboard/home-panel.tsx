@@ -85,7 +85,7 @@ const HomePanel = ({ onLoadBot, onFreeBots, onAnalysis }: Props) => {
                     </button>
                 ))}
             </div>
-            <h3 style={{ color: 'var(--text-general)', marginBottom: 4 }}>Live market stats</h3>
+            <h3 style={{ color: 'var(--text-general)', fontSize: 18, marginBottom: 4 }}>Live market stats</h3>
             <p style={{ color: 'var(--text-general)', fontSize: 14, marginBottom: 10 }}>
                 Last 1,000 ticks. Past results do not predict the next tick.
             </p>
