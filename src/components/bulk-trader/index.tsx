@@ -294,7 +294,7 @@ const BulkTrader = () => {
             )}
             <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
                 {[SIDES[tradeType].a, SIDES[tradeType].b].map(([label, type, color]) => (
-                    <button key={type} disabled={busy} onClick={() => placeTrades(type, label, SIDES[tradeType].needsDigit)} style={{ flex: 1, padding: '16px 0', border: 0, borderRadius: 8, background: color, color: '#fff', fontSize: 18, fontWeight: 700, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+                    <button key={type} disabled={busy} onClick={() => placeTrades(type, label, SIDES[tradeType].needsDigit)} style={{ flex: 1, padding: '16px 0', border: 0, borderRadius: 8, background: color, color: '#fff', fontSize: 18, fontWeight: 700, display: 'flex', justifyContent: 'center', alignItems: 'center', cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.6 : 1 }}>
                         {busy ? '...' : label}
                     </button>
                 ))}
@@ -323,7 +323,7 @@ const BulkTrader = () => {
 
 const lbl: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 1, color: 'var(--text-general)', marginBottom: 4 };
 const inp: React.CSSProperties = { width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border-normal)', background: 'var(--general-section-1)', fontSize: 15, color: 'var(--text-general)' };
-const card: React.CSSProperties = { background: 'var(--general-section-1)', borderRadius: 10, padding: '10px 18px', border: '1px solid var(--border-normal)', minWidth: 140, textAlign: 'center' };
+const card: React.CSSProperties = { background: 'var(--general-section-1)', borderRadius: 10, padding: '10px 18px', border: '1px solid var(--border-normal)', minWidth: 140, textAlign: 'center', fontSize: 15 };
 const btn: React.CSSProperties = { border: '1px solid #0284c7', color: '#0284c7', background: 'var(--general-section-1)', borderRadius: 12, padding: '2px 10px', cursor: 'pointer', fontWeight: 600 };
 
 export default BulkTrader;
