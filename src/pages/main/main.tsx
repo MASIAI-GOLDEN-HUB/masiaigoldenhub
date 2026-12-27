@@ -444,13 +444,23 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-trading-view'
                             >
-                                <div style={{ width: 'calc(100vw - 24px)', height: 'calc(100vh - 150px)' }}>
+                                <div style={{ width: 'calc(100vw - 24px)', height: 'calc(100vh - 150px)', overflow: 'hidden' }}>
                                     {active_tab === hash.indexOf('trading_view') ? (
                                         <iframe
                                             src='https://charts.deriv.com/deriv'
                                             title='Deriv TradingView chart'
                                             allow='fullscreen'
-                                            style={{ width: '100%', height: '100%', border: 0 }}
+                                            style={
+                                                isDesktop
+                                                    ? { width: '100%', height: '100%', border: 0 }
+                                                    : {
+                                                          width: '142.86%',
+                                                          height: '142.86%',
+                                                          border: 0,
+                                                          transform: 'scale(0.7)',
+                                                          transformOrigin: '0 0',
+                                                      }
+                                            }
                                         />
                                     ) : null}
                                 </div>
