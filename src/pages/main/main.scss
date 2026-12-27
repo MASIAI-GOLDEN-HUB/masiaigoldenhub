@@ -1234,7 +1234,7 @@ body:has(.run-panel__container--mobile) .main .main__container {
 
 /* Dashboard, desktop: Run bar under the tabs, lined up with the side panel */
 @media (min-width: 769px) {
-    .main .main__run-strategy-wrapper--dashboard {
+    .main__run-strategy-wrapper.main__run-strategy-wrapper--dashboard {
         position: fixed !important;
         top: 100px !important;
         right: 8px;
@@ -1264,7 +1264,7 @@ body:has(.run-panel__container--mobile) .main .main__container {
         }
     }
 
-    .main:has(.main__run-strategy-wrapper--dashboard) .main__container .dc-tabs__list {
+    body:has(.main__run-strategy-wrapper--dashboard) .main .main__container .dc-tabs__list {
         max-width: 100% !important;
     }
 }
