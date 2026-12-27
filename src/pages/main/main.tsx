@@ -444,7 +444,16 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-trading-view'
                             >
-                                <PlaceholderTab title='TradingView' />
+                                <div style={{ height: 'calc(100vh - 150px)' }}>
+                                    {active_tab === hash.indexOf('trading_view') ? (
+                                        <iframe
+                                            src='https://charts.deriv.com/deriv'
+                                            title='Deriv TradingView chart'
+                                            allow='fullscreen'
+                                            style={{ width: '100%', height: '100%', border: 0 }}
+                                        />
+                                    ) : null}
+                                </div>
                             </div>
 
                             <div
