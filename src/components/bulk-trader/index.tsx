@@ -1,12 +1,16 @@
 // @ts-nocheck
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { runInAction } from 'mobx';
 import { api_base } from '@/external/bot-skeleton';
+import { LogTypes } from '@/external/bot-skeleton/constants/messages';
+import { useStore } from '@/hooks/useStore';
 import { isDemoAccount } from '@/utils/account-helpers';
 
 const WS_URL = 'wss://api.derivws.com/trading/v1/options/ws/public';
 
 const MARKETS = [
     { symbol: '1HZ10V', name: 'Volatility 10 (1s) Index' },
+    { symbol: '1HZ15V', name: 'Volatility 15 (1s) Index' },
     { symbol: '1HZ25V', name: 'Volatility 25 (1s) Index' },
     { symbol: '1HZ50V', name: 'Volatility 50 (1s) Index' },
     { symbol: '1HZ75V', name: 'Volatility 75 (1s) Index' },
@@ -31,7 +35,35 @@ const SIDES: Record<string, { a: [string, string, string]; b: [string, string, s
 
 const lastDigit = (quote: number, pip: number) => Number(quote.toFixed(pip).slice(-1));
 
+// Feeds one contract into Summary, Transactions and Journal, even if this tab is closed
+const trackContract = (contractId: number, stores: any) => {
+    const { transactions, summary_card, journal } = stores;
+    let bought = false;
+    const sub = api_base.api.onMessage().subscribe(({ data }: any) => {
+        const c = data?.proposal_open_contract;
+        if (data?.msg_type !== 'proposal_open_contract' || c?.contract_id !== contractId) return;
+        const contract = { ...c, id: String(c.contract_id) };
+        transactions.onBotContractEvent(contract);
+        summary_card.onBotContractEvent(contract);
+        if (!bought) {
+            bought = true;
+            journal.onLogSuccess({
+                log_type: LogTypes.PURCHASE,
+                extra: { longcode: c.longcode, transaction_id: c.transaction_ids?.buy },
+            });
+        }
+        if (c.is_sold) {
+            journal.onLogSuccess({
+                log_type: Number(c.profit) > 0 ? LogTypes.PROFIT : LogTypes.LOST,
+                extra: { currency: c.currency, profit: c.profit },
+            });
+            sub.unsubscribe();
+        }
+    });
+};
+
 const BulkTrader = () => {
+    const stores = useStore();
     const [symbol, setSymbol] = useState('R_100');
     const [tradeType, setTradeType] = useState('Even/Odd');
     const [count, setCount] = useState(1000);
@@ -135,6 +167,13 @@ const BulkTrader = () => {
             if (!ok) return;
         }
         setBusy(true);
+        // one batch counts as one run in the Summary
+        if (!stores.run_panel.is_running) {
+            runInAction(() => {
+                stores.run_panel.run_id = `bulk-${Date.now()}`;
+                stores.run_panel.is_drawer_open = true;
+            });
+        }
         const request: any = {
             buy: '1',
             price: amount,
@@ -160,6 +199,7 @@ const BulkTrader = () => {
             if (resp?.buy?.contract_id) {
                 const id = String(resp.buy.contract_id);
                 rows.push({ id, side: label, stake: amount, status: 'open' });
+                trackContract(resp.buy.contract_id, stores);
                 api_base.api.send({ proposal_open_contract: 1, contract_id: resp.buy.contract_id, subscribe: 1 }).catch?.(() => {});
             } else {
                 rows.push({ id: `e${Date.now()}${Math.random()}`, side: label, stake: amount, status: 'error', note: err?.message || 'Trade failed' });
@@ -282,7 +322,7 @@ const BulkTrader = () => {
                 </label>
                 <label style={{ flex: 1, minWidth: 100 }}>
                     <div style={lbl}>NO OF TRADES (max {MAX_TRADES})</div>
-                    <input style={{ ...inp, textAlign: 'center' }} type='number' min={1} max={MAX_TRADES} value={numTrades} onChange={e => setNumTrades(Number(e.target.value))} />
+                    <input style={{ ...inp, textAlign: 'center' }} type='number' min={1} max={MAX_TRADES} value={numTrades || ''} onChange={e => { e.target.value = e.target.value.replace(/^0+/, ''); setNumTrades(Number(e.target.value)); }} />
                 </label>
             </div>
             {SIDES[tradeType].needsDigit && tradeType === 'Matches/Differs' && (
