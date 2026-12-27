@@ -4,7 +4,6 @@ import { runInAction } from 'mobx';
 import { api_base } from '@/external/bot-skeleton';
 import { LogTypes } from '@/external/bot-skeleton/constants/messages';
 import { useStore } from '@/hooks/useStore';
-import { isDemoAccount } from '@/utils/account-helpers';
 
 const WS_URL = 'wss://api.derivws.com/trading/v1/options/ws/public';
 
@@ -157,15 +156,7 @@ const BulkTrader = () => {
         const amount = Number(stake);
         const dur = Math.min(Math.max(Math.floor(duration) || 1, 1), 10);
         if (!(amount > 0)) return setMessage('Enter a stake greater than 0.');
-        const loginid = api_base.account_info?.loginid || '';
         const currency = api_base.account_info?.currency || 'USD';
-        {
-            const account = isDemoAccount(loginid) ? 'DEMO' : 'REAL';
-            const ok = window.confirm(
-                `${account} ACCOUNT (${loginid})\n\nPlace ${n} x ${label} trade(s) at ${amount} ${currency} each?\nTotal stake: ${(n * amount).toFixed(2)} ${currency}`
-            );
-            if (!ok) return;
-        }
         setBusy(true);
         // one batch counts as one run in the Summary
         if (!stores.run_panel.is_running) {
@@ -189,9 +180,36 @@ const BulkTrader = () => {
         };
         if (needsDigit) request.parameters.barrier = String(barrier);
 
-        const results = await Promise.allSettled(
-            Array.from({ length: n }, () => api_base.api.send(JSON.parse(JSON.stringify(request))))
-        );
+        // Deriv limits how fast you can buy: send one at a time and wait when it says slow down.
+        // Only rate-limit rejections are retried, because those trades were never bought.
+        const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+        const buyOne = async () => {
+            for (let tries = 0; ; tries++) {
+                try {
+                    const resp = await api_base.api.send(JSON.parse(JSON.stringify(request)));
+                    if (resp?.error?.code !== 'RateLimit' || tries >= 3) return resp;
+                } catch (e: any) {
+                    if (e?.error?.code !== 'RateLimit' || tries >= 3) throw e;
+                }
+                setMessage('Deriv asked us to slow down. Waiting, then continuing...');
+                await wait(5000 * (tries + 1));
+            }
+        };
+        const results: any[] = [];
+        for (let k = 0; k < n; k++) {
+            const [result] = await Promise.allSettled([buyOne()]);
+            results.push(result);
+            setMessage(`Sent ${k + 1} of ${n}...`);
+            const value: any = result.status === 'fulfilled' ? result.value : result.reason;
+            // still limited after all retries: stop instead of hammering Deriv
+            if (value?.error?.code === 'RateLimit') break;
+            if (value?.buy?.contract_id) {
+                trackContract(value.buy.contract_id, stores);
+                api_base.api.send({ proposal_open_contract: 1, contract_id: value.buy.contract_id, subscribe: 1 }).catch?.(() => {});
+            }
+            if (k < n - 1) await wait(500);
+        }
+        setMessage('');
         const rows: TradeRow[] = [];
         results.forEach((r: any) => {
             const resp = r.status === 'fulfilled' ? r.value : r.reason;
@@ -199,8 +217,6 @@ const BulkTrader = () => {
             if (resp?.buy?.contract_id) {
                 const id = String(resp.buy.contract_id);
                 rows.push({ id, side: label, stake: amount, status: 'open' });
-                trackContract(resp.buy.contract_id, stores);
-                api_base.api.send({ proposal_open_contract: 1, contract_id: resp.buy.contract_id, subscribe: 1 }).catch?.(() => {});
             } else {
                 rows.push({ id: `e${Date.now()}${Math.random()}`, side: label, stake: amount, status: 'error', note: err?.message || 'Trade failed' });
             }
@@ -318,7 +334,7 @@ const BulkTrader = () => {
                 </label>
                 <label style={{ flex: 1, minWidth: 100 }}>
                     <div style={lbl}>STAKE</div>
-                    <input style={{ ...inp, textAlign: 'center' }} type='number' min={0.35} step={0.1} value={stake} onChange={e => setStake(Number(e.target.value))} />
+                    <input style={{ ...inp, textAlign: 'center' }} type='number' min={0.35} step={0.1} value={stake} onChange={e => { e.target.value = e.target.value.replace(/^0+(?=\d)/, ''); setStake(Number(e.target.value)); }} />
                 </label>
                 <label style={{ flex: 1, minWidth: 100 }}>
                     <div style={lbl}>NO OF TRADES (max {MAX_TRADES})</div>
@@ -340,19 +356,6 @@ const BulkTrader = () => {
                 ))}
             </div>
             {message && <div style={{ marginTop: 10, color: '#b45309', textAlign: 'center', fontSize: 13 }}>{message}</div>}
-            {trades.length > 0 && (
-                <div style={{ marginTop: 14 }}>
-                    <div style={lbl}>RECENT TRADES</div>
-                    {trades.slice(0, 20).map(t => (
-                        <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', background: 'var(--general-section-1)', borderRadius: 8, padding: '6px 12px', marginTop: 4, fontSize: 13, border: '1px solid var(--border-normal)' }}>
-                            <span>{t.side} · {t.stake}</span>
-                            <span style={{ color: t.status === 'won' ? '#16a34a' : t.status === 'lost' || t.status === 'error' ? '#dc2626' : '#64748b', fontWeight: 600 }}>
-                                {t.status === 'open' ? 'Open...' : t.status === 'error' ? t.note : `${t.status === 'won' ? 'Won' : 'Lost'} ${t.profit?.toFixed(2)}`}
-                            </span>
-                        </div>
-                    ))}
-                </div>
-            )}
             <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', marginTop: 12 }}>
                 Trading involves risk and you can lose your stake. Test on a Demo account first.
             </div>
