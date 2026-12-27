@@ -5,7 +5,13 @@ const MARKETS = ['10', '15', '25', '50', '75', '100'].map(v => [`1HZ${v}V`, `Vol
 type Props = { onLoadBot: () => void; onFreeBots: () => void; onAnalysis: () => void };
 type Stats = Record<string, { even: number; over: number; rise: number }>;
 
-const card: React.CSSProperties = { background: '#fff', color: '#14213d', borderRadius: 10, border: '1px solid #e3e6ea' };
+const card: React.CSSProperties = {
+    background: 'var(--general-section-1)',
+    color: 'var(--text-general)',
+    borderRadius: 10,
+    border: '1px solid var(--border-normal)',
+    fontSize: 14,
+};
 
 const HomePanel = ({ onLoadBot, onFreeBots, onAnalysis }: Props) => {
     const [bots, setBots] = useState<{ id: string; name: string }[]>([]);
@@ -80,8 +86,12 @@ const HomePanel = ({ onLoadBot, onFreeBots, onAnalysis }: Props) => {
                 ))}
             </div>
             <h3 style={{ color: 'var(--text-general)', marginBottom: 4 }}>Live market stats</h3>
-            <p style={{ color: 'var(--text-general)', fontSize: 12, marginBottom: 10 }}>
+            <p style={{ color: 'var(--text-general)', fontSize: 14, marginBottom: 10 }}>
                 Last 1,000 ticks. Past results do not predict the next tick.
+            </p>
+            <p role='note' style={{ ...card, padding: 10, marginBottom: 10 }}>
+                <strong>Risk disclaimer:</strong> Trading derivatives is high risk and you can lose your money. Only trade
+                what you can afford to lose.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
                 {MARKETS.map(([sym, name]) => {
@@ -94,7 +104,7 @@ const HomePanel = ({ onLoadBot, onFreeBots, onAnalysis }: Props) => {
                             <strong>{name}</strong>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 10 }}>
                                 {rows.map(([label, value]) => (
-                                    <div key={label} style={{ background: '#f5f6f8', borderRadius: 6, padding: 6, display: 'flex', justifyContent: 'space-between' }}>
+                                    <div key={label} style={{ background: 'var(--general-main-1)', borderRadius: 6, padding: 8, display: 'flex', justifyContent: 'space-between' }}>
                                         <span>{label}</span>
                                         <b>{Number(value).toFixed(1)}%</b>
                                     </div>
