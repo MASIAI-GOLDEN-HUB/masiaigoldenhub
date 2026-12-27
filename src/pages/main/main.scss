@@ -1231,3 +1231,40 @@ body:has(.run-panel__container--mobile) .main .main__container {
     right: 0;
     box-sizing: border-box;
 }
+
+/* Dashboard, desktop: Run bar under the tabs, lined up with the side panel */
+@media (min-width: 769px) {
+    .main .main__run-strategy-wrapper--dashboard {
+        position: fixed !important;
+        top: 100px !important;
+        right: 8px;
+        inset-inline-end: 8px;
+        width: 330px;
+
+        .animation__wrapper {
+            width: 100%;
+            height: 40px;
+        }
+
+        .animation__wrapper button {
+            height: 40px;
+            min-width: 82px;
+            border-radius: 4px 0 0 4px;
+            background-color: #00a99d !important;
+        }
+
+        .animation__container {
+            flex: 1;
+            height: 40px;
+        }
+
+        .run-panel__container {
+            top: 150px !important;
+            height: calc(100vh - 185px) !important;
+        }
+    }
+
+    .main:has(.main__run-strategy-wrapper--dashboard) .main__container .dc-tabs__list {
+        max-width: 100% !important;
+    }
+}

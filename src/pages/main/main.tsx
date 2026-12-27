@@ -519,6 +519,7 @@ const AppWrapper = observer(() => {
             <DesktopWrapper>
                 <div
                     className={classNames('main__run-strategy-wrapper', {
+                        'main__run-strategy-wrapper--dashboard': active_tab === DBOT_TABS.DASHBOARD,
                         'main__run-strategy-wrapper--bot-builder': active_tab === BOT_BUILDER,
                     })}
                 >
