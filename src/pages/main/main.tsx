@@ -429,7 +429,7 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-bulk-trader'
                             >
-                                <div style={{ height: 'calc(100vh - 150px)', overflowY: 'auto', paddingBottom: 120 }}>
+                                <div style={{ width: 'calc(100vw - 24px)', height: 'calc(100vh - 150px)', overflowY: 'auto', paddingBottom: 120 }}>
                                     {active_tab === hash.indexOf('bulk_trader') ? <BulkTrader /> : null}
                                 </div>
                             </div>
