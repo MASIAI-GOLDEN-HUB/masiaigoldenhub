@@ -29,7 +29,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 className={classNames('tab__dashboard', {
                     'tab__dashboard--tour-active': active_tour,
                 })}
-                style={{ display: 'block', height: 'calc(100vh - 200px)', overflowY: 'auto', paddingBottom: 120 }}
+                style={{ display: 'block', height: isDesktop ? 'calc(100vh - 150px)' : 'calc(100vh - 200px)', overflowY: 'auto', paddingBottom: 120 }}
             >
                 <HomePanel
                     onLoadBot={() => load_modal.toggleLoadModal()}
