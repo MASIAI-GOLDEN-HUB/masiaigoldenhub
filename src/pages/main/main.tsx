@@ -457,10 +457,10 @@ const AppWrapper = observer(() => {
                                                 isDesktop
                                                     ? { width: '100%', height: '100%', border: 0 }
                                                     : {
-                                                          width: '142.86%',
-                                                          height: '142.86%',
+                                                          width: '166.67%',
+                                                          height: '166.67%',
                                                           border: 0,
-                                                          transform: 'scale(0.7)',
+                                                          transform: 'scale(0.6)',
                                                           transformOrigin: '0 0',
                                                       }
                                             }
