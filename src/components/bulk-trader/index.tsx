@@ -162,7 +162,6 @@ const BulkTrader = () => {
         if (!stores.run_panel.is_running) {
             runInAction(() => {
                 stores.run_panel.run_id = `bulk-${Date.now()}`;
-                stores.run_panel.is_drawer_open = true;
             });
         }
         const request: any = {
