@@ -1204,3 +1204,19 @@ body:has(.run-panel__container--mobile) .main .main__container {
         z-index: auto;
     }
 }
+
+/* Hide the tab scrollbar (swiping still works) */
+.main .main__container .dc-tabs__list {
+    scrollbar-width: none !important;
+
+    &::-webkit-scrollbar {
+        display: none !important;
+    }
+}
+
+/* Keep the bottom Run bar inside the screen */
+.controls__section {
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+}
