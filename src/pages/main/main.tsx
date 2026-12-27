@@ -38,6 +38,7 @@ import {
 import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
 import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
+import BulkTrader from '../../components/bulk-trader';
 import TradingBots from '../../components/trading-bots';
 import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
@@ -428,7 +429,9 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-bulk-trader'
                             >
-                                <PlaceholderTab title='Bulk Trader' />
+                                <div style={{ height: 'calc(100vh - 150px)', overflowY: 'auto', paddingBottom: 120 }}>
+                                    {active_tab === hash.indexOf('bulk_trader') ? <BulkTrader /> : null}
+                                </div>
                             </div>
 
                             <div
