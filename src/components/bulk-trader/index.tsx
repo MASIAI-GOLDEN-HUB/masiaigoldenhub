@@ -127,9 +127,10 @@ const BulkTrader = () => {
         if (!(amount > 0)) return setMessage('Enter a stake greater than 0.');
         const loginid = api_base.account_info?.loginid || '';
         const currency = api_base.account_info?.currency || 'USD';
-        if (!isDemoAccount(loginid)) {
+        {
+            const account = isDemoAccount(loginid) ? 'DEMO' : 'REAL';
             const ok = window.confirm(
-                `REAL ACCOUNT (${loginid})\n\nPlace ${n} x ${label} trade(s) at ${amount} ${currency} each?\nTotal stake: ${(n * amount).toFixed(2)} ${currency}`
+                `${account} ACCOUNT (${loginid})\n\nPlace ${n} x ${label} trade(s) at ${amount} ${currency} each?\nTotal stake: ${(n * amount).toFixed(2)} ${currency}`
             );
             if (!ok) return;
         }
@@ -198,7 +199,7 @@ const BulkTrader = () => {
 
     return (
         <div>
-        <div style={{ padding: 16, background: '#f5f8fb', borderRadius: 16, color: '#0f172a', maxWidth: 1100, margin: '12px auto' }}>
+        <div style={{ padding: 16, background: 'var(--general-main-1)', borderRadius: 16, color: 'var(--text-general)', maxWidth: 1100, margin: '12px auto' }}>
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                 <label style={{ flex: 1, minWidth: 220 }}>
                     <div style={lbl}>MARKET</div>
@@ -233,8 +234,8 @@ const BulkTrader = () => {
                 {stats.pct.map((p, d) => {
                     const isCur = d === cur;
                     const has = stats.total > 0;
-                    const bg = has && d === stats.most ? '#16a34a' : has && d === stats.least ? '#dc2626' : has && d === stats.second ? '#f59e0b' : '#fff';
-                    const fg = bg === '#fff' ? '#0f172a' : '#fff';
+                    const bg = has && d === stats.most ? '#16a34a' : has && d === stats.least ? '#dc2626' : has && d === stats.second ? '#f59e0b' : 'var(--general-section-1)';
+                    const fg = bg.startsWith('var') ? 'var(--text-general)' : '#fff';
                     return (
                         <div key={d} style={{ textAlign: 'center' }}>
                             <div style={{ width: 54, height: 54, borderRadius: '50%', border: `2px solid ${isCur ? '#0284c7' : '#94a3b8'}`, boxShadow: isCur ? '0 0 0 3px #bae6fd' : 'none', background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700 }}>{d}</div>
@@ -244,7 +245,7 @@ const BulkTrader = () => {
                 })}
             </div>
             {stats.total > 0 && (
-                <div style={{ textAlign: 'center', fontSize: 12, color: '#475569', marginBottom: 6 }}>
+                <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-general)', marginBottom: 6 }}>
                     <b style={{ color: '#16a34a' }}>●</b> most ({stats.most}) &nbsp;
                     <b style={{ color: '#dc2626' }}>●</b> least ({stats.least}) &nbsp;
                     <b style={{ color: '#f59e0b' }}>●</b> 2nd least ({stats.second}) &nbsp;
@@ -303,7 +304,7 @@ const BulkTrader = () => {
                 <div style={{ marginTop: 14 }}>
                     <div style={lbl}>RECENT TRADES</div>
                     {trades.slice(0, 20).map(t => (
-                        <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', background: '#fff', borderRadius: 8, padding: '6px 12px', marginTop: 4, fontSize: 13, border: '1px solid #e2e8f0' }}>
+                        <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', background: 'var(--general-section-1)', borderRadius: 8, padding: '6px 12px', marginTop: 4, fontSize: 13, border: '1px solid var(--border-normal)' }}>
                             <span>{t.side} · {t.stake}</span>
                             <span style={{ color: t.status === 'won' ? '#16a34a' : t.status === 'lost' || t.status === 'error' ? '#dc2626' : '#64748b', fontWeight: 600 }}>
                                 {t.status === 'open' ? 'Open...' : t.status === 'error' ? t.note : `${t.status === 'won' ? 'Won' : 'Lost'} ${t.profit?.toFixed(2)}`}
@@ -320,9 +321,9 @@ const BulkTrader = () => {
     );
 };
 
-const lbl: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 1, color: '#475569', marginBottom: 4 };
-const inp: React.CSSProperties = { width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', fontSize: 15 };
-const card: React.CSSProperties = { background: '#fff', borderRadius: 10, padding: '10px 18px', border: '1px solid #e2e8f0', minWidth: 140, textAlign: 'center' };
-const btn: React.CSSProperties = { border: '1px solid #0284c7', color: '#0284c7', background: '#fff', borderRadius: 12, padding: '2px 10px', cursor: 'pointer', fontWeight: 600 };
+const lbl: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 1, color: 'var(--text-general)', marginBottom: 4 };
+const inp: React.CSSProperties = { width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border-normal)', background: 'var(--general-section-1)', fontSize: 15, color: 'var(--text-general)' };
+const card: React.CSSProperties = { background: 'var(--general-section-1)', borderRadius: 10, padding: '10px 18px', border: '1px solid var(--border-normal)', minWidth: 140, textAlign: 'center' };
+const btn: React.CSSProperties = { border: '1px solid #0284c7', color: '#0284c7', background: 'var(--general-section-1)', borderRadius: 12, padding: '2px 10px', cursor: 'pointer', fontWeight: 600 };
 
 export default BulkTrader;
