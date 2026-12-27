@@ -16,7 +16,7 @@ type TMobileIconGuide = {
 };
 
 const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
-    const { load_modal, dashboard, client, google_drive } = useStore();
+    const { load_modal, dashboard, client, google_drive, run_panel } = useStore();
     const { dashboard_strategies } = load_modal;
     const { is_google_drive_configured } = google_drive;
     const { active_tab, active_tour } = dashboard;
@@ -29,7 +29,7 @@ const DashboardComponent = observer(({ handleTabChange }: TMobileIconGuide) => {
                 className={classNames('tab__dashboard', {
                     'tab__dashboard--tour-active': active_tour,
                 })}
-                style={{ display: 'block', height: isDesktop ? 'calc(100vh - 150px)' : 'calc(100vh - 200px)', overflowY: 'auto', paddingBottom: 120 }}
+                style={{ display: 'block', height: isDesktop ? 'calc(100vh - 150px)' : 'calc(100vh - 200px)', overflowY: 'auto', paddingBottom: 120, paddingRight: isDesktop && run_panel.is_drawer_open ? 366 : 0 }}
             >
                 <HomePanel
                     onLoadBot={() => load_modal.toggleLoadModal()}
