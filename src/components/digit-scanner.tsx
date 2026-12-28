@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { api_base } from '@/external/bot-skeleton';
+import { api_base, load } from '@/external/bot-skeleton';
+import { save_types } from '@/external/bot-skeleton/constants/save-type';
+import { useStore } from '@/hooks/useStore';
 
 const MARKETS = ['R_10', 'R_25', 'R_50', 'R_75', 'R_100', '1HZ10V', '1HZ25V', '1HZ50V', '1HZ75V', '1HZ100V'];
 const WINDOW = 1000;
@@ -54,7 +56,67 @@ const replay = (digits: number[], stake: number) => {
     return { profit, wins, losses, worst };
 };
 
+// Fills your bot with the scan result and adds the entry digit condition.
+const prepareBot = (text: string, market: string, entry: number, under: boolean) => {
+    const doc = new DOMParser().parseFromString(text, 'text/xml');
+    const all = (selector: string) => Array.from(doc.querySelectorAll(selector));
+    const varField = (name: string) => all('field[name="VAR"]').find(f => f.textContent === name)!;
+    const setVar = (name: string, value: number) => {
+        const block = varField(name) && all('block[type="variables_set"]').find(b => b.querySelector(':scope > field')?.textContent === name);
+        const num = block?.querySelector(':scope > value [name="NUM"]');
+        if (!num) throw new Error(`Your bot has no "${name}" setting.`);
+        num.textContent = String(value);
+    };
+    all('field[name="SYMBOL_LIST"]')[0].textContent = market;
+    setVar('strategy (1=Under, 2=Over)', under ? 1 : 2);
+    setVar('Initial Prediction', under ? 6 : 3);
+    setVar('Recovery Prediction', under ? 5 : 4);
+
+    const el = (tag: string, attrs: Record<string, string> = {}, ...children: (Element | string)[]) => {
+        const node = doc.createElementNS(doc.documentElement.namespaceURI, tag);
+        Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+        node.append(...children);
+        return node;
+    };
+    const getVar = (name: string) => el('block', { type: 'variables_get' }, varField(name).cloneNode(true) as Element);
+    const compare = (op: string, a: Element, b: Element) =>
+        el('block', { type: 'logic_compare' }, el('field', { name: 'OP' }, op), el('value', { name: 'A' }, a), el('value', { name: 'B' }, b));
+
+    // stake starts at 0.50; take profit and stop loss follow whatever stake you type
+    setVar('stake', 0.5);
+    const timesStake = (name: string, times: number) => {
+        const block = all('block[type="variables_set"]').find(b => b.querySelector(':scope > field')?.textContent === name)!;
+        const value = block.querySelector(':scope > value')!;
+        value.replaceChildren(
+            el(
+                'block',
+                { type: 'math_arithmetic' },
+                el('field', { name: 'OP' }, 'MULTIPLY'),
+                el('value', { name: 'A' }, getVar('stake')),
+                el('value', { name: 'B' }, el('block', { type: 'math_number' }, el('field', { name: 'NUM' }, String(times))))
+            )
+        );
+    };
+    timesStake('Take profit', 5);
+    timesStake('Stop Loss', 14);
+
+    const stack = doc.querySelector('block[type="before_purchase"] > statement[name="BEFOREPURCHASE_STACK"]')!;
+    const purchase = stack.firstElementChild!;
+    // buy when recovering, or when the last digit is the entry digit
+    const condition = el(
+        'block',
+        { type: 'logic_operation' },
+        el('field', { name: 'OP' }, 'OR'),
+        el('value', { name: 'A' }, compare('NEQ', getVar('prediction'), getVar('Initial Prediction'))),
+        el('value', { name: 'B' }, compare('EQ', el('block', { type: 'last_digit' }), el('block', { type: 'math_number' }, el('field', { name: 'NUM' }, String(entry)))))
+    );
+    stack.append(el('block', { type: 'controls_if' }, el('value', { name: 'IF0' }, condition), el('statement', { name: 'DO0' }, purchase)));
+    return new XMLSerializer().serializeToString(doc);
+};
+
 const DigitScanner = () => {
+    const { dashboard } = useStore() as any;
+    const [found, setFound] = useState<{ market: string; entry: number; under: boolean } | null>(null);
     const [open, setOpen] = useState(false);
     const [progress, setProgress] = useState('');
     const [done, setDone] = useState(0);
@@ -64,6 +126,7 @@ const DigitScanner = () => {
     const scan = async () => {
         setBusy(true);
         setResult([]);
+        setFound(null);
         setDone(0);
         try {
             let best: { market: string; gap: number; r: ReturnType<typeof rules>; digits: number[] } | null = null;
@@ -83,6 +146,7 @@ const DigitScanner = () => {
             } else {
                 const { market, r, digits } = best;
                 const t = replay(digits, 0.5);
+                setFound({ market, entry: r.third, under: r.side!.first === 'Under 6' });
                 setResult([
                     `Selected market: ${market}`,
                     `Trade type: ${r.side!.first}, recovery ${r.side!.recovery}`,
@@ -95,6 +159,34 @@ const DigitScanner = () => {
         }
         setProgress('');
         setBusy(false);
+    };
+
+    const loadBot = async () => {
+        if (!found) return;
+        try {
+            const res = await fetch('/bots/masiai-flexi-over-under.xml');
+            if (!res.ok) throw new Error('Could not find your bot file on the site.');
+            const xml = prepareBot(await res.text(), found.market, found.entry, found.under);
+            dashboard.setActiveTab(1); // Bot Builder
+            let workspace = null;
+            for (let i = 0; i < 50 && !workspace; i++) {
+                await new Promise(r => setTimeout(r, 200));
+                workspace = (window as any).Blockly?.derivWorkspace;
+            }
+            if (!workspace) throw new Error('Open Bot Builder once, then press Load bot again.');
+            await load({
+                block_string: xml,
+                file_name: 'Masiai Flexi Over Under',
+                workspace,
+                from: save_types.UNSAVED,
+                drop_event: null,
+                strategy_id: null,
+                showIncompatibleStrategyDialog: null,
+            });
+            setOpen(false);
+        } catch (e: any) {
+            setResult([e?.message || 'Could not load the bot.']);
+        }
     };
 
     const button = { border: 0, borderRadius: 8, padding: '10px 14px', background: gold, color: '#000', fontWeight: 700, cursor: 'pointer' };
@@ -114,6 +206,11 @@ const DigitScanner = () => {
                         </>
                     )}
                     {result.map(line => <div key={line}>{line}</div>)}
+                    {found && (
+                        <button type='button' style={button} disabled={busy} onClick={loadBot}>
+                            Load bot
+                        </button>
+                    )}
                 </div>
             )}
             <button type='button' style={{ ...button, height: 52 }} onClick={() => setOpen(!open)}>
