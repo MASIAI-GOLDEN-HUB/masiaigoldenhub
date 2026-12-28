@@ -38,6 +38,7 @@ import {
 import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
 import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
+import DigitScanner from '../../components/digit-scanner';
 import BulkTrader from '../../components/bulk-trader';
 import TradingBots from '../../components/trading-bots';
 import RiskCalculator from '../../components/risk-calculator';
@@ -556,6 +557,7 @@ const AppWrapper = observer(() => {
                     <RunStrategy />
                     <RunPanel />
                 </div>
+                <DigitScanner />
                 <ChartModal />
                 <TradingViewModal />
             </DesktopWrapper>
