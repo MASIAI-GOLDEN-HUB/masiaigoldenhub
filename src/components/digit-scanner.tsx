@@ -56,31 +56,44 @@ const replay = (digits: number[], stake: number) => {
 
 const DigitScanner = () => {
     const [open, setOpen] = useState(false);
-    const [market, setMarket] = useState('R_100');
+    const [progress, setProgress] = useState('');
+    const [done, setDone] = useState(0);
     const [result, setResult] = useState<string[]>([]);
     const [busy, setBusy] = useState(false);
 
     const scan = async () => {
         setBusy(true);
+        setResult([]);
+        setDone(0);
         try {
-            const resp = await api_base.api.send({ ticks_history: market, count: 5000, end: 'latest', style: 'ticks' });
-            const pip = resp.pip_size ?? 2;
-            const digits = resp.history.prices.map((p: number) => Number(Number(p).toFixed(pip).slice(-1)));
-            const r = rules(digits.slice(-WINDOW));
-            const now = digits[digits.length - 1];
-            const t = replay(digits, 0.5);
-            setResult([
-                `Green ${r.green}, blue ${r.blue}, third ${r.third}, yellow ${r.yellow}. Gap ${r.gap.toFixed(1)}%.`,
-                !r.side
-                    ? 'No trade: blue is 4 or 5, or the gap is under 1%.'
-                    : now === r.third
-                      ? `Entry now: ${r.side.first}. Recovery: ${r.side.recovery}.`
-                      : `Wait for digit ${r.third}, then ${r.side.first}. Recovery: ${r.side.recovery}.`,
-                `Past test (0.50 stake, doubles after a loss, stops at 4): ${t.wins} wins, ${t.losses} losses, longest losing run ${t.worst}, result ${t.profit.toFixed(2)} USD (estimated).`,
-            ]);
+            let best: { market: string; gap: number; r: ReturnType<typeof rules>; digits: number[] } | null = null;
+            for (let i = 0; i < MARKETS.length; i++) {
+                const market = MARKETS[i];
+                setProgress(`Scanning ${market} (${i + 1}/${MARKETS.length})...`);
+                const resp = await api_base.api.send({ ticks_history: market, count: 5000, end: 'latest', style: 'ticks' });
+                const pip = resp.pip_size ?? 2;
+                const digits = resp.history.prices.map((p: number) => Number(Number(p).toFixed(pip).slice(-1)));
+                const r = rules(digits.slice(-WINDOW));
+                // pick the market that fits your rules with the widest green to yellow gap
+                if (r.side && (!best || r.gap > best.gap)) best = { market, gap: r.gap, r, digits };
+                setDone(i + 1);
+            }
+            if (!best?.r.side) {
+                setResult(['No market fits your rules right now. Scan again later.']);
+            } else {
+                const { market, r, digits } = best;
+                const t = replay(digits, 0.5);
+                setResult([
+                    `Selected market: ${market}`,
+                    `Trade type: ${r.side!.first}, recovery ${r.side!.recovery}`,
+                    `Entry digit: ${r.third}. Green ${r.green}, blue ${r.blue}, yellow ${r.yellow}, gap ${r.gap.toFixed(1)}%.`,
+                    `Past test: ${t.wins} wins, ${t.losses} losses, result ${t.profit.toFixed(2)} USD (estimated).`,
+                ]);
+            }
         } catch (e: any) {
             setResult([e?.error?.message || 'Could not load ticks. Check your connection and try again.']);
         }
+        setProgress('');
         setBusy(false);
     };
 
@@ -91,12 +104,15 @@ const DigitScanner = () => {
             {open && (
                 <div style={{ width: 320, maxHeight: '60vh', overflowY: 'auto', marginBottom: 8, padding: 14, display: 'grid', gap: 10, background: 'var(--general-main-1)', border: `1px solid ${gold}`, borderRadius: 12 }}>
                     <strong>Over/Under scanner</strong>
-                    <select value={market} onChange={e => { setMarket(e.target.value); setResult([]); }} style={{ padding: 8 }}>
-                        {MARKETS.map(m => <option key={m}>{m}</option>)}
-                    </select>
                     <button type='button' style={button} disabled={busy} onClick={scan}>
-                        {busy ? 'Scanning...' : 'Scan and test'}
+                        {busy ? 'Scanning markets...' : 'Scan markets'}
                     </button>
+                    {busy && (
+                        <>
+                            <div>{progress}</div>
+                            <progress value={done} max={MARKETS.length} style={{ width: '100%', accentColor: gold }} />
+                        </>
+                    )}
                     {result.map(line => <div key={line}>{line}</div>)}
                 </div>
             )}
