@@ -11,7 +11,7 @@ const rules = (digits: number[]) => {
     const rank = counts.map((_, d) => d).sort((a, b) => counts[b] - counts[a]);
     const [green, blue, third] = rank;
     const yellow = rank[8];
-    const gap = ((counts[green] - counts[yellow]) * 100) / digits.length;
+    const gap = ((counts[green] - counts[blue]) * 100) / digits.length;
     let side = null;
     if (gap >= 1 && blue >= 6) side = { first: 'Under 6', recovery: 'Under 5', win: (d: number) => d < 6, rwin: (d: number) => d < 5 };
     if (gap >= 1 && blue <= 3) side = { first: 'Over 3', recovery: 'Over 4', win: (d: number) => d > 3, rwin: (d: number) => d > 4 };
@@ -74,7 +74,7 @@ const DigitScanner = () => {
                 const pip = resp.pip_size ?? 2;
                 const digits = resp.history.prices.map((p: number) => Number(Number(p).toFixed(pip).slice(-1)));
                 const r = rules(digits.slice(-WINDOW));
-                // pick the market that fits your rules with the widest green to yellow gap
+                // pick the market that fits your rules with the widest green to blue gap
                 if (r.side && (!best || r.gap > best.gap)) best = { market, gap: r.gap, r, digits };
                 setDone(i + 1);
             }
@@ -86,7 +86,7 @@ const DigitScanner = () => {
                 setResult([
                     `Selected market: ${market}`,
                     `Trade type: ${r.side!.first}, recovery ${r.side!.recovery}`,
-                    `Entry digit: ${r.third}. Green ${r.green}, blue ${r.blue}, yellow ${r.yellow}, gap ${r.gap.toFixed(1)}%.`,
+                    `Entry digit: ${r.third}. Green ${r.green}, blue ${r.blue}, gap ${r.gap.toFixed(1)}%.`,
                     `Past test: ${t.wins} wins, ${t.losses} losses, result ${t.profit.toFixed(2)} USD (estimated).`,
                 ]);
             }
