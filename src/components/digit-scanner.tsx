@@ -15,8 +15,8 @@ const rules = (digits: number[]) => {
     const yellow = rank[8];
     const gap = ((counts[green] - counts[blue]) * 100) / digits.length;
     let side = null;
-    if (gap >= 1 && blue >= 6) side = { first: 'Under 6', recovery: 'Under 5', win: (d: number) => d < 6, rwin: (d: number) => d < 5 };
-    if (gap >= 1 && blue <= 3) side = { first: 'Over 3', recovery: 'Over 4', win: (d: number) => d > 3, rwin: (d: number) => d > 4 };
+    if (gap >= 1 && blue >= 4) side = { first: 'Over 3', recovery: 'Over 4', win: (d: number) => d > 3, rwin: (d: number) => d > 4 };
+    if (gap >= 1 && blue <= 3) side = { first: 'Under 6', recovery: 'Under 5', win: (d: number) => d < 6, rwin: (d: number) => d < 5 };
     return { green, blue, third, yellow, gap, side };
 };
 
