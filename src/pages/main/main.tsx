@@ -40,6 +40,7 @@ import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
 import BulkTrader from '../../components/bulk-trader';
 import TradingBots from '../../components/trading-bots';
+import RiskCalculator from '../../components/risk-calculator';
 import RunPanel from '../../components/run-panel';
 import ChartModal from '../chart/chart-modal';
 import Dashboard from '../dashboard';
@@ -486,7 +487,7 @@ const AppWrapper = observer(() => {
                                 }
                                 id='id-risk-calculator'
                             >
-                                <PlaceholderTab title='Risk Calculator' />
+                                <RiskCalculator />
                             </div>
 
                             <div
