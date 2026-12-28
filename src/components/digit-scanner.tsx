@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { api_base, load } from '@/external/bot-skeleton';
 import { save_types } from '@/external/bot-skeleton/constants/save-type';
 import { useStore } from '@/hooks/useStore';
@@ -123,6 +123,28 @@ const DigitScanner = () => {
     const [result, setResult] = useState<string[]>([]);
     const [busy, setBusy] = useState(false);
 
+    // button position, measured from the bottom left; drag it with a mouse or finger
+    const [pos, setPos] = useState({ x: 12, y: 90 });
+    const drag = useRef({ x: 0, y: 0, moved: false, active: false });
+    const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+        drag.current = { x: e.clientX, y: e.clientY, moved: false, active: true };
+        e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    const onPointerMove = (e: React.PointerEvent) => {
+        const d = drag.current;
+        if (!d.active) return;
+        const dx = e.clientX - d.x;
+        const dy = e.clientY - d.y;
+        if (!d.moved && Math.hypot(dx, dy) < 6) return; // a small shake is still a tap
+        d.moved = true;
+        d.x = e.clientX;
+        d.y = e.clientY;
+        setPos(p => ({
+            x: Math.min(Math.max(p.x + dx, 0), window.innerWidth - 90),
+            y: Math.min(Math.max(p.y - dy, 0), window.innerHeight - 56),
+        }));
+    };
+
     const scan = async () => {
         setBusy(true);
         setResult([]);
@@ -192,9 +214,9 @@ const DigitScanner = () => {
     const button = { border: 0, borderRadius: 8, padding: '10px 14px', background: gold, color: '#000', fontWeight: 700, cursor: 'pointer' };
 
     return (
-        <div style={{ position: 'fixed', left: 76, bottom: 56, zIndex: 1000, color: 'var(--text-general)', fontSize: 14 }}>
+        <div style={{ color: 'var(--text-general)', fontSize: 14 }}>
             {open && (
-                <div style={{ width: 320, maxHeight: '60vh', overflowY: 'auto', marginBottom: 8, padding: 14, display: 'grid', gap: 10, background: 'var(--general-main-1)', border: `1px solid ${gold}`, borderRadius: 12 }}>
+                <div style={{ position: 'fixed', top: '12vh', left: '50%', transform: 'translateX(-50%)', zIndex: 1000, width: 'min(320px, 92vw)', boxSizing: 'border-box', maxHeight: '70vh', overflowY: 'auto', padding: 14, display: 'grid', gap: 10, background: 'var(--general-main-1)', border: `1px solid ${gold}`, borderRadius: 12 }}>
                     <strong>Over/Under scanner</strong>
                     <button type='button' style={button} disabled={busy} onClick={scan}>
                         {busy ? 'Scanning markets...' : 'Scan markets'}
@@ -213,7 +235,18 @@ const DigitScanner = () => {
                     )}
                 </div>
             )}
-            <button type='button' style={{ ...button, height: 52 }} onClick={() => setOpen(!open)}>
+            <button
+                type='button'
+                style={{ ...button, position: 'fixed', left: pos.x, bottom: pos.y, zIndex: 1001, height: 52, touchAction: 'none' }}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={() => (drag.current.active = false)}
+                onPointerCancel={() => (drag.current.active = false)}
+                onClick={() => {
+                    if (!drag.current.moved) setOpen(!open);
+                    drag.current.moved = false;
+                }}
+            >
                 {open ? 'Close' : 'Scanner'}
             </button>
         </div>
