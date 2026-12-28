@@ -180,35 +180,22 @@ const BulkTrader = () => {
         };
         if (needsDigit) request.parameters.barrier = String(barrier);
 
-        // Deriv limits how fast you can buy: send one at a time and wait when it says slow down.
-        // Only rate-limit rejections are retried, because those trades were never bought.
-        const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-        const buyOne = async () => {
-            for (let tries = 0; ; tries++) {
-                try {
-                    const resp = await api_base.api.send(JSON.parse(JSON.stringify(request)));
-                    if (resp?.error?.code !== 'RateLimit' || tries >= 3) return resp;
-                } catch (e: any) {
-                    if (e?.error?.code !== 'RateLimit' || tries >= 3) throw e;
+        // Send every buy at once so the trades can share the same entry and exit ticks.
+        // Rejected trades are not retried: a late retry would land on a different tick.
+        setMessage(`Sending ${n} trades...`);
+        const results = await Promise.allSettled(
+            Array.from({ length: n }, async () => {
+                const resp = await api_base.api.send(JSON.parse(JSON.stringify(request)));
+                const contractId = resp?.buy?.contract_id;
+                if (contractId) {
+                    trackContract(contractId, stores);
+                    api_base.api
+                        .send({ proposal_open_contract: 1, contract_id: contractId, subscribe: 1 })
+                        .catch?.(() => {});
                 }
-                setMessage('Deriv asked us to slow down. Waiting, then continuing...');
-                await wait(5000 * (tries + 1));
-            }
-        };
-        const results: any[] = [];
-        for (let k = 0; k < n; k++) {
-            const [result] = await Promise.allSettled([buyOne()]);
-            results.push(result);
-            setMessage(`Sent ${k + 1} of ${n}...`);
-            const value: any = result.status === 'fulfilled' ? result.value : result.reason;
-            // still limited after all retries: stop instead of hammering Deriv
-            if (value?.error?.code === 'RateLimit') break;
-            if (value?.buy?.contract_id) {
-                trackContract(value.buy.contract_id, stores);
-                api_base.api.send({ proposal_open_contract: 1, contract_id: value.buy.contract_id, subscribe: 1 }).catch?.(() => {});
-            }
-            if (k < n - 1) await wait(500);
-        }
+                return resp;
+            })
+        );
         setMessage('');
         const rows: TradeRow[] = [];
         results.forEach((r: any) => {
