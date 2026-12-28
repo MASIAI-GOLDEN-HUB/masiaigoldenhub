@@ -158,6 +158,7 @@ const BulkTrader = () => {
         if (!(amount > 0)) return setMessage('Enter a stake greater than 0.');
         const currency = api_base.account_info?.currency || 'USD';
         setBusy(true);
+        stores.run_panel.toggleDrawer(true); // show the trades panel
         // one batch counts as one run in the Summary
         if (!stores.run_panel.is_running) {
             runInAction(() => {
