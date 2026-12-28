@@ -412,7 +412,11 @@ const AppWrapper = observer(() => {
                                 <iframe
                                     src='/analysis-tool.html'
                                     title='Analysis Tool'
-                                    style={{ width: '100%', height: '75vh', border: 0 }}
+                                    style={{
+                                        width: isDesktop && is_drawer_open ? 'calc(100vw - 390px)' : '100%',
+                                        height: '75vh',
+                                        border: 0,
+                                    }}
                                 />
                             </div>
 
@@ -542,7 +546,9 @@ const AppWrapper = observer(() => {
                 <div
                     className={classNames('main__run-strategy-wrapper', {
                         'main__run-strategy-wrapper--dashboard':
-                            active_tab === DBOT_TABS.DASHBOARD || active_tab === hash.indexOf('bulk_trader'),
+                            active_tab === DBOT_TABS.DASHBOARD ||
+                            active_tab === hash.indexOf('analysis_tool') ||
+                            active_tab === hash.indexOf('bulk_trader'),
                         'main__run-strategy-wrapper--bot-builder': active_tab === BOT_BUILDER,
                     })}
                 >
