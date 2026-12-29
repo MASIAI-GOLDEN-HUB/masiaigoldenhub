@@ -10,8 +10,7 @@ import brandConfig from '../../brand.config.json';
  * PREVIEW_BRANDING `appName` overrides this afterwards.
  */
 export function applyDocumentTitle(): void {
-    const name = getAppName();
-    if (name) document.title = name;
+    document.title = 'Automate Your Trades | Masiaigoldenhub.site';
 }
 
 /**
@@ -64,6 +63,10 @@ export function buildLetterFaviconUri(appName: string = getAppName()): string {
  * (matching the header LogoMark) rather than leaving the deriv default.
  */
 export function applyFaviconFromLogo(): void {
+    // the red d icon
+    setFaviconHref('/deriv-logo.svg', 'image/svg+xml');
+    return;
+
     // The static preview build ships no public/logo.*, so there's nothing to probe — set
     // the letter badge directly (avoiding pointless 404s). A later PREVIEW_BRANDING message
     // overrides it with the App Builder logo, or clears back to the badge (use-preview-branding).
