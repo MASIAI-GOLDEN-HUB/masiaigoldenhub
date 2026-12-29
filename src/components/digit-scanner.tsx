@@ -140,7 +140,7 @@ const DigitScanner = () => {
             )}
             <button
                 type='button'
-                style={{ ...button, position: 'fixed', left: pos.x, bottom: pos.y, zIndex: 1001, width: 56, height: 56, padding: 0, borderRadius: '50%', fontSize: 18, touchAction: 'none' }}
+                style={{ ...button, position: 'fixed', left: pos.x, bottom: pos.y, zIndex: 1001, width: 56, height: 56, padding: 0, borderRadius: '50%', fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', touchAction: 'none' }}
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={() => (drag.current.active = false)}
