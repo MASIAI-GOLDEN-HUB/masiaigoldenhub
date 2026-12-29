@@ -3,12 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-    <title>MASIAI GOLDEN HUB — Automated Deriv Trading</title>
-    <link rel="icon" type="image/jpeg" href="/masiai-logo.jpg" />
+    <title>Automate Your Trades | Masiaigoldenhub.site</title>
+    <link rel="icon" type="image/svg+xml" href="/deriv-logo.svg" />
     <link rel="apple-touch-icon" href="/masiai-logo.jpg" />
     <link rel="manifest" href="/manifest.json" />
   </head>
   <body>
+    <div id="splash" style="position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0b0d;color:#d9a21b;font-family:Arial,sans-serif;text-align:center;transition:opacity .4s">
+      <div style="width:96px;height:96px;border-radius:50%;border:2px solid #d9a21b;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700">MG</div>
+      <div style="font-size:24px;font-weight:700">Masiai Golden Hub</div>
+      <div style="font-size:13px;color:#bbb">Bots &bull; Analysis &bull; Tools</div>
+      <progress aria-label="Loading" style="width:220px;accent-color:#d9a21b"></progress>
+    </div>
+    <script>
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          var s = document.getElementById('splash');
+          s.style.opacity = '0';
+          setTimeout(function () { s.remove(); }, 400);
+        }, 1500);
+      });
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
