@@ -249,7 +249,8 @@ const AppWrapper = observer(() => {
             init_render.current = false;
         } else {
             const currentSearch = window.location.search;
-            navigate(`${currentSearch}#${hash[active_tab] || hash[0]}`);
+            // the first tab (Dashboard) keeps a clean address with nothing after the domain
+            navigate(active_tab ? `${currentSearch}#${hash[active_tab] || hash[0]}` : currentSearch || window.location.pathname);
         }
         if (active_tour !== '') {
             setActiveTour('');
