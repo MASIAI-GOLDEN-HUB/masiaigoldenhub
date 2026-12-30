@@ -39,6 +39,7 @@ import { LegacyGuide1pxIcon } from '@deriv/quill-icons/Legacy';
 import { Localize, localize } from '@deriv-com/translations';
 import { useDevice } from '@deriv-com/ui';
 import DigitScanner from '../../components/digit-scanner';
+import EvenOddScanner from '../../components/even-odd-scanner';
 import BulkTrader from '../../components/bulk-trader';
 import TradingBots from '../../components/trading-bots';
 import RiskCalculator from '../../components/risk-calculator';
@@ -562,6 +563,7 @@ const AppWrapper = observer(() => {
                 <TradingViewModal />
             </DesktopWrapper>
             <DigitScanner />
+            <EvenOddScanner />
             <MobileWrapper>{!is_open && <RunPanel />}</MobileWrapper>
             <Dialog
                 cancel_button_text={cancel_button_text || localize('Cancel')}
