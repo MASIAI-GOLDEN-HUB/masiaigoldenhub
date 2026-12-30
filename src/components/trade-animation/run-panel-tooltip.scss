@@ -169,3 +169,18 @@
 .animation--disabled {
     opacity: 0.32;
 }
+
+// Bigger Run and Stop buttons (phone and computer)
+.animation__run-button,
+.animation__stop-button {
+    height: 56px !important;
+    min-width: 180px !important;
+    justify-content: center !important;
+    font-weight: 700 !important;
+    border-radius: 10px !important;
+    font-size: 20px !important;
+
+    span {
+        font-size: 20px !important;
+    }
+}
