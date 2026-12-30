@@ -40,12 +40,5 @@
     "category": "Free Bots",
     "description": "Even/Odd bot on Volatility 10 (1s). Doubles the stake after a loss, switches from Even to Odd after two losses, and stops after four straight losses. Test on a Demo account first.",
     "file": "updated-expert-wager-v3.xml"
-  },
-  {
-    "id": "over-recovery",
-    "name": "Over & Under Destroyer",
-    "category": "Free Bots",
-    "description": "Trades Over 2. After a loss it recovers with Under 6 and doubles the stake, then returns to Over after a win. Test on a Demo account first.",
-    "file": "masiai-over-recovery.xml"
   }
 ]
