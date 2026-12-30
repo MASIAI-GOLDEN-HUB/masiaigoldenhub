@@ -23,39 +23,6 @@ const rules = (digits: number[]) => {
 // entry: the red digit, then straight after it another digit from the red side
 const triggered = (previous: number, last: number, red: number) => previous === red && last !== red && last % 2 === red % 2;
 
-// Replays past ticks. Profit on a win is an estimate: 82% of stake.
-const replay = (digits: number[], stake: number) => {
-    let profit = 0, wins = 0, losses = 0, streak = 0, worst = 0;
-    let recovering: number | null = null;
-    for (let i = WINDOW; i < digits.length - 1; i++) {
-        let parity = recovering;
-        if (parity === null) {
-            const r = rules(digits.slice(i - WINDOW + 1, i + 1));
-            if (!r.ok || !triggered(digits[i - 1], digits[i], r.red)) continue;
-            parity = r.parity;
-        }
-        const size = stake * 2 ** streak;
-        if (digits[i + 1] % 2 === parity) {
-            profit += size * 0.82;
-            wins++;
-            streak = 0;
-            recovering = null;
-        } else {
-            profit -= size;
-            losses++;
-            streak++;
-            worst = Math.max(worst, streak);
-            recovering = parity;
-            if (streak === 4) {
-                streak = 0;
-                recovering = null;
-            }
-        }
-        i++;
-    }
-    return { profit, wins, losses, worst };
-};
-
 const EvenOddScanner = () => {
     const [open, setOpen] = useState(false);
     const [progress, setProgress] = useState('');
@@ -153,13 +120,11 @@ const EvenOddScanner = () => {
                 setResult(['No market fits your rules right now. Scan again later.']);
             } else {
                 const { market, r, digits, pip } = best;
-                const t = replay(digits, 0.5);
                 setWatch({ market, pip, digits });
                 setResult([
-                    `Selected market: ${market}`,
-                    `Trade type: ${r.side}`,
-                    `Green ${r.green} (${r.top.toFixed(1)}%), blue ${r.blue}, support ${r.support.join(', ')}.`,
-                    `Past test: ${t.wins} wins, ${t.losses} losses, longest losing run ${t.worst}, result ${t.profit.toFixed(2)} USD (estimated).`,
+                    `Market: ${market}`,
+                    `Side: ${r.side}`,
+                    `Entry: ${r.red}, then ${r.parity ? 'even' : 'odd'}`,
                 ]);
             }
         } catch (e: any) {
