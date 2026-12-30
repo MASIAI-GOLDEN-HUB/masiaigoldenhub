@@ -170,17 +170,17 @@
     opacity: 0.32;
 }
 
-// Bigger Run and Stop buttons (phone and computer)
+// Compact Run and Stop buttons (phone and computer)
 .animation__run-button,
 .animation__stop-button {
-    height: 56px !important;
-    min-width: 180px !important;
+    height: 40px !important;
+    min-width: 80px !important;
     justify-content: center !important;
     font-weight: 700 !important;
-    border-radius: 10px !important;
-    font-size: 20px !important;
+    border-radius: 4px !important;
+    font-size: 14px !important;
 
     span {
-        font-size: 20px !important;
+        font-size: 14px !important;
     }
 }
