@@ -28,13 +28,13 @@
     <script type="module" src="/src/main.tsx"></script>
 
     <!-- Holiday banner: delete from here to the closing style tag after the holidays -->
-    <div id="holiday-banner" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:999;display:flex;align-items:center;background:#111;border:1px solid #d9a21b;border-radius:12px">
-      <div style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;padding:12px 0">
-        <span style="display:inline-block;padding-left:100%;color:#d9a21b;font:700 16px Arial,sans-serif;animation:holiday-scroll 20s linear infinite">
+    <div id="holiday-banner" style="position:fixed;left:32%;right:32%;top:4px;z-index:999;display:flex;align-items:center;background:#111;border:1px solid #d9a21b;border-radius:12px">
+      <div style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;padding:4px 0">
+        <span style="display:inline-block;padding-left:100%;color:#d9a21b;font:700 12px Arial,sans-serif;animation:holiday-scroll 20s linear infinite">
           &#127876; Merry Christmas and Happy New Year 2027! &#127878; Our advice: practise on demo, set a loss limit, never chase losses, and only trade what you can afford to lose.
         </span>
       </div>
-      <button type="button" aria-label="Close" onclick="document.getElementById('holiday-banner').remove()" style="border:0;background:none;color:#fff;font-size:18px;padding:0 12px;cursor:pointer">&#10005;</button>
+      <button type="button" aria-label="Close" onclick="document.getElementById('holiday-banner').remove()" style="border:0;background:none;color:#fff;font-size:13px;padding:0 8px;cursor:pointer">&#10005;</button>
     </div>
     <style>
       @keyframes holiday-scroll {
